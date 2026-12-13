@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       all = all.filter((a) => (a.cohort_id || "bin-1") === bin);
     }
 
-    if (type && ["btech", "mba", "internship"].includes(type)) {
+    if (type && type !== "all") {
       all = all.filter((a) => a.applicant_type === type);
     }
 

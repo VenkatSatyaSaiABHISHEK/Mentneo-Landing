@@ -19,7 +19,8 @@ export interface FormBin {
   id: string;
   name: string;
   description: string;
-  targetRole: "all" | "btech" | "mba";
+  targetRole: string;
+  connectedDepartments?: string[];
   status: "active" | "archived" | "closed";
   createdAt: string;
   applicationCount?: number;
@@ -27,12 +28,20 @@ export interface FormBin {
 
 export interface RoleFormSettings {
   isOpen: boolean;
-  roleId: "btech" | "mba";
+  roleId: string;
   roleTitle: string;
+  department?: string;
+  badge?: string;
+  categoryTag?: string;
+  eligibleBranches?: string[];
+  skills?: string[];
+  requirements?: string[];
+  location?: string;
   headline: string;
   description: string;
   targetBinId: string;
   closedMessage: string;
+  isCustomRole?: boolean;
   fields: FormFieldConfig[];
 }
 
@@ -42,6 +51,7 @@ export interface CareerFormSettings {
   bins: FormBin[];
   btech: RoleFormSettings;
   mba: RoleFormSettings;
+  roles: RoleFormSettings[];
   updatedAt: string;
 }
 
@@ -112,32 +122,216 @@ export const DEFAULT_MBA_FIELDS: FormFieldConfig[] = [
   { id: "resume", label: "Curriculum Vitae / Resume (PDF)", type: "file", helpText: "Upload PDF up to 4 MB", step: 7, enabled: true, required: true },
 ];
 
+export function createDefaultFieldsForRole(
+  roleTitle: string,
+  eligibleBranches: string[] = ["CSE", "AI & DS", "IT", "ECE", "EEE"]
+): FormFieldConfig[] {
+  return [
+    { id: "fullName", label: "Full Legal Name", type: "text", placeholder: "e.g. John Doe", step: 1, enabled: true, required: true },
+    { id: "email", label: "Email Address", type: "email", placeholder: "e.g. john@university.edu", step: 1, enabled: true, required: true },
+    { id: "mobile", label: "Mobile Number", type: "tel", placeholder: "e.g. +91 98765 43210", step: 1, enabled: true, required: true },
+    { id: "collegeRollNumber", label: "College Roll / Registration Number", type: "text", placeholder: "e.g. 21B01A0501", step: 1, enabled: true, required: true },
+
+    { id: "collegeName", label: "College / University Name", type: "text", placeholder: "e.g. KIET Group of Institutions", step: 2, enabled: true, required: true },
+    {
+      id: "branch",
+      label: "Branch / Specialization",
+      type: eligibleBranches.length > 0 ? "select" : "text",
+      placeholder: "e.g. CSE",
+      step: 2,
+      enabled: true,
+      required: true,
+      options: eligibleBranches.length > 0 ? eligibleBranches : undefined,
+    },
+    { id: "currentCgpa", label: "Current CGPA (or Percentage)", type: "text", placeholder: "e.g. 8.50 / 10", step: 2, enabled: true, required: true },
+    { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2024", "2025", "2026", "2027", "2028"] },
+
+    { id: "positions", label: "Target Position Track", type: "select", step: 3, enabled: true, required: true, options: [roleTitle] },
+
+    { id: "technicalSkills", label: "Core Skills & Domain Experience", type: "textarea", placeholder: "Describe your relevant technical or domain skills, projects, and tools.", step: 4, enabled: true, required: true },
+    { id: "githubUrl", label: "GitHub / Portfolio URL", type: "url", placeholder: "https://github.com/yourhandle", step: 4, enabled: true, required: false },
+    { id: "linkedinUrl", label: "LinkedIn Profile URL", type: "url", placeholder: "https://linkedin.com/in/yourprofile", step: 4, enabled: true, required: false },
+
+    { id: "relocationWillingness", label: "Are you willing to work in-person at Mentneo Labs, Hyderabad?", type: "select", step: 5, enabled: true, required: true, options: ["Yes", "No"] },
+
+    { id: "resume", label: "Curriculum Vitae / Resume (PDF)", type: "file", helpText: "Upload PDF up to 4 MB", step: 7, enabled: true, required: true },
+  ];
+}
+
+export const DEFAULT_FOUR_CAREER_ROLES: RoleFormSettings[] = [
+  {
+    isOpen: true,
+    roleId: "saadhyam-development",
+    roleTitle: "Saadhyam Development",
+    department: "Saadhyam Development",
+    badge: "Developer",
+    categoryTag: "Saadhyam Platform",
+    eligibleBranches: ["CSE", "AI & DS", "IT"],
+    skills: ["TypeScript", "Next.js", "Python", "AI Agents", "LLMs", "REST & WebSockets", "Distributed Systems"],
+    requirements: [
+      "Eligible Branches: CSE, AI & DS, IT",
+      "Full-time in-person role at Mentneo Labs, Hyderabad",
+    ],
+    location: "Hyderabad",
+    headline: "Developer · Saadhyam AI Workforce Platform",
+    description: "Build core platform engineering, autonomous agent workflows, and real-time voice/text systems for Saadhyam.",
+    targetBinId: "bin-1",
+    closedMessage: "Applications for Saadhyam Development are currently closed.",
+    fields: createDefaultFieldsForRole("Saadhyam Development", ["CSE", "AI & DS", "IT"]),
+  },
+  {
+    isOpen: true,
+    roleId: "saadhyam-sales",
+    roleTitle: "Saadhyam Sales",
+    department: "Saadhyam Sales",
+    badge: "Sales",
+    categoryTag: "Enterprise Growth",
+    eligibleBranches: ["CSE", "ECE", "EEE"],
+    skills: ["Enterprise Sales", "Solution Consulting", "B2B Outreach", "Client Demos", "CRM Pipeline", "GTM Strategy"],
+    requirements: [
+      "Eligible Branches: CSE, ECE, EEE",
+      "Full-time in-person role at Mentneo Labs, Hyderabad",
+    ],
+    location: "Hyderabad",
+    headline: "Sales · Enterprise AI Solutions & Partnerships",
+    description: "Drive enterprise adoption, technical product demonstrations, and strategic B2B partnerships for Saadhyam AI Humans.",
+    targetBinId: "bin-1",
+    closedMessage: "Applications for Saadhyam Sales are currently closed.",
+    fields: createDefaultFieldsForRole("Saadhyam Sales", ["CSE", "ECE", "EEE"]),
+  },
+  {
+    isOpen: true,
+    roleId: "gahana-hardware",
+    roleTitle: "GAHANA Hardware",
+    department: "GAHANA Hardware",
+    badge: "Hardware",
+    categoryTag: "Silicon & Embedded",
+    eligibleBranches: ["ECE", "EEE"],
+    skills: ["VLSI", "PCB Design", "FPGA / RTL", "Embedded Hardware", "Signal Integrity", "Power Electronics"],
+    requirements: [
+      "Eligible Branches: ECE, EEE",
+      "Full-time in-person role at Mentneo Labs, Hyderabad",
+    ],
+    location: "Hyderabad",
+    headline: "Hardware · GAHANA Silicon & Smart Devices",
+    description: "Architect next-generation hardware boards, sensor interfaces, and edge compute modules for GAHANA hardware systems.",
+    targetBinId: "bin-1",
+    closedMessage: "Applications for GAHANA Hardware are currently closed.",
+    fields: createDefaultFieldsForRole("GAHANA Hardware", ["ECE", "EEE"]),
+  },
+  {
+    isOpen: true,
+    roleId: "gahana-iot-software",
+    roleTitle: "GAHANA IoT Software",
+    department: "GAHANA IoT Software",
+    badge: "Software Developer",
+    categoryTag: "IoT & Firmware",
+    eligibleBranches: ["CSE", "ECE", "EEE"],
+    skills: ["Embedded C/C++", "RTOS", "MQTT / BLE", "Edge Telemetry", "Linux Kernel", "Cloud IoT APIs"],
+    requirements: [
+      "Eligible Branches: CSE, ECE, EEE",
+      "Full-time in-person role at Mentneo Labs, Hyderabad",
+    ],
+    location: "Hyderabad",
+    headline: "Software Developer · GAHANA IoT & Firmware",
+    description: "Develop low-latency firmware, device telemetry pipelines, and edge-to-cloud IoT software for GAHANA connected hardware.",
+    targetBinId: "bin-1",
+    closedMessage: "Applications for GAHANA IoT Software are currently closed.",
+    fields: createDefaultFieldsForRole("GAHANA IoT Software", ["CSE", "ECE", "EEE"]),
+  },
+];
+
+const DEFAULT_BTECH_ROLE: RoleFormSettings = {
+  isOpen: true,
+  roleId: "btech",
+  roleTitle: "Machine Learning Engineer",
+  department: "B.Tech ML Engineering",
+  badge: "B.Tech",
+  categoryTag: "Machine Learning",
+  eligibleBranches: ["CSE", "AI & ML", "Data Science", "ECE"],
+  skills: ["Python", "PyTorch", "Transformers", "LLM Fine-Tuning", "Vector Databases", "TensorRT", "CUDA", "Model Quantization"],
+  requirements: [
+    "Graduating B.Tech / B.E (CSE, AI/ML, Data Science, ECE & allied)",
+    "Full-time in-person role at Mentneo Labs, Hyderabad",
+  ],
+  location: "Hyderabad",
+  headline: "Core AI & Foundation Model Architecture",
+  description: "Work on Mentneo's proprietary foundation models, neural inference pipelines, and agentic reasoning systems.",
+  targetBinId: "bin-1",
+  closedMessage: "Applications for the B.Tech Machine Learning cohort are currently closed.",
+  fields: DEFAULT_BTECH_FIELDS,
+};
+
+const DEFAULT_MBA_ROLE: RoleFormSettings = {
+  isOpen: true,
+  roleId: "mba",
+  roleTitle: "Management & Business Operations",
+  department: "MBA Commercial",
+  badge: "MBA",
+  categoryTag: "Management & Growth",
+  eligibleBranches: ["Marketing", "Strategy", "Operations", "General Management"],
+  skills: ["Enterprise Strategy", "Corporate Partnerships", "Growth Operations", "B2B Commercials", "Market Intelligence", "Client Engagements", "Business Analytics"],
+  requirements: [
+    "Graduating MBA / PGDM (Marketing, Strategy, Operations, General Mgmt)",
+    "Full-time in-person role at Mentneo Labs, Hyderabad",
+  ],
+  location: "Hyderabad",
+  headline: "Enterprise Strategy & GTM Scaling",
+  description: "Lead commercial expansion, enterprise partnerships, and operational scale for sovereign artificial intelligence.",
+  targetBinId: "bin-1",
+  closedMessage: "Applications for the MBA Commercial cohort are currently closed.",
+  fields: DEFAULT_MBA_FIELDS,
+};
+
 export const DEFAULT_FORM_SETTINGS: CareerFormSettings = {
   globalOpen: true,
   activeBinId: "bin-1",
   bins: DEFAULT_BINS,
-  btech: {
-    isOpen: true,
-    roleId: "btech",
-    roleTitle: "Machine Learning Engineer",
-    headline: "Core AI & Foundation Model Architecture",
-    description: "Work on Mentneo's proprietary foundation models, neural inference pipelines, and agentic reasoning systems.",
-    targetBinId: "bin-1",
-    closedMessage: "Applications for the B.Tech Machine Learning cohort are currently closed.",
-    fields: DEFAULT_BTECH_FIELDS,
-  },
-  mba: {
-    isOpen: true,
-    roleId: "mba",
-    roleTitle: "Management & Business Operations",
-    headline: "Enterprise Strategy & GTM Scaling",
-    description: "Lead commercial expansion, enterprise partnerships, and operational scale for sovereign artificial intelligence.",
-    targetBinId: "bin-1",
-    closedMessage: "Applications for the MBA Commercial cohort are currently closed.",
-    fields: DEFAULT_MBA_FIELDS,
-  },
+  btech: DEFAULT_BTECH_ROLE,
+  mba: DEFAULT_MBA_ROLE,
+  roles: [DEFAULT_BTECH_ROLE, DEFAULT_MBA_ROLE, ...DEFAULT_FOUR_CAREER_ROLES],
   updatedAt: new Date().toISOString(),
 };
+
+/**
+ * Normalizes loaded settings so legacy configs (with only btech/mba) automatically
+ * include the unified `roles` array and the 4 department career paths.
+ */
+export function normalizeCareerFormSettings(raw: Partial<CareerFormSettings> | null | undefined): CareerFormSettings {
+  if (!raw) return DEFAULT_FORM_SETTINGS;
+
+  const btech = { ...DEFAULT_BTECH_ROLE, ...(raw.btech || {}) };
+  const mba = { ...DEFAULT_MBA_ROLE, ...(raw.mba || {}) };
+
+  const roles: RoleFormSettings[] = Array.isArray(raw.roles) && raw.roles.length > 0
+    ? raw.roles.map((r) => ({ ...r }))
+    : [btech, mba];
+
+  // Ensure btech & mba are synced in roles
+  const hasRole = (id: string) => roles.some((r) => r.roleId === id);
+  if (!hasRole("btech")) roles.unshift(btech);
+  if (!hasRole("mba")) roles.splice(1, 0, mba);
+
+  // Ensure the 4 core career paths exist if not yet present
+  for (const defRole of DEFAULT_FOUR_CAREER_ROLES) {
+    if (!hasRole(defRole.roleId)) {
+      roles.push({ ...defRole, targetBinId: raw.activeBinId || defRole.targetBinId });
+    }
+  }
+
+  const syncedBtech = roles.find((r) => r.roleId === "btech") || btech;
+  const syncedMba = roles.find((r) => r.roleId === "mba") || mba;
+
+  return {
+    globalOpen: raw.globalOpen !== undefined ? Boolean(raw.globalOpen) : true,
+    activeBinId: raw.activeBinId || DEFAULT_FORM_SETTINGS.activeBinId,
+    bins: Array.isArray(raw.bins) && raw.bins.length > 0 ? raw.bins : DEFAULT_BINS,
+    btech: syncedBtech,
+    mba: syncedMba,
+    roles,
+    updatedAt: raw.updatedAt || new Date().toISOString(),
+  };
+}
 
 // In-memory cache
 let cachedSettings: CareerFormSettings | null = null;
@@ -196,11 +390,12 @@ export async function getCareerFormSettings(): Promise<CareerFormSettings> {
         cache: "no-store",
       });
       if (res.ok) {
-        const data = (await res.json()) as CareerFormSettings;
-        if (data && data.bins && data.btech && data.mba) {
-          cachedSettings = data;
+        const raw = (await res.json()) as Partial<CareerFormSettings>;
+        if (raw && raw.bins) {
+          const normalized = normalizeCareerFormSettings(raw);
+          cachedSettings = normalized;
           lastCacheTime = now;
-          return data;
+          return normalized;
         }
       }
     } catch (err) {
@@ -212,28 +407,31 @@ export async function getCareerFormSettings(): Promise<CareerFormSettings> {
   try {
     const localPath = getSafeSettingsPath();
     if (fs.existsSync(localPath)) {
-      const raw = fs.readFileSync(localPath, "utf-8");
-      const data = JSON.parse(raw) as CareerFormSettings;
-      if (data && data.bins && data.btech && data.mba) {
-        cachedSettings = data;
+      const rawText = fs.readFileSync(localPath, "utf-8");
+      const raw = JSON.parse(rawText) as Partial<CareerFormSettings>;
+      if (raw && raw.bins) {
+        const normalized = normalizeCareerFormSettings(raw);
+        cachedSettings = normalized;
         lastCacheTime = now;
-        return data;
+        return normalized;
       }
     }
   } catch {}
 
   // 3. Fallback to default
-  cachedSettings = DEFAULT_FORM_SETTINGS;
+  const fallback = normalizeCareerFormSettings(DEFAULT_FORM_SETTINGS);
+  cachedSettings = fallback;
   lastCacheTime = now;
-  return DEFAULT_FORM_SETTINGS;
+  return fallback;
 }
 
 /**
  * Persists career form settings to Cloudflare R2 and local filesystem.
  */
 export async function saveCareerFormSettings(settings: CareerFormSettings): Promise<boolean> {
+  const normalized = normalizeCareerFormSettings(settings);
   const updatedSettings: CareerFormSettings = {
-    ...settings,
+    ...normalized,
     updatedAt: new Date().toISOString(),
   };
 

@@ -67,7 +67,7 @@ export async function PUT(req: NextRequest) {
 
   try {
     const body = (await req.json()) as CareerFormSettings;
-    if (!body || !body.btech || !body.mba || !Array.isArray(body.bins)) {
+    if (!body || !Array.isArray(body.bins) || (!Array.isArray(body.roles) && (!body.btech || !body.mba))) {
       return NextResponse.json(
         { success: false, error: "Invalid form configuration payload" },
         { status: 400 }
@@ -75,12 +75,13 @@ export async function PUT(req: NextRequest) {
     }
 
     await saveCareerFormSettings(body);
+    const saved = await getCareerFormSettings();
 
     return NextResponse.json({
       success: true,
       message: "Form configuration and cohort bins updated successfully",
-      data: body,
-      settings: body,
+      data: saved,
+      settings: saved,
     });
   } catch (err: unknown) {
     console.error("Error saving admin form config:", (err as Error).message);

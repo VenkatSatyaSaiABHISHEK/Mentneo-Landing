@@ -17,6 +17,13 @@ export async function GET(req: NextRequest) {
       isOpen: settings.globalOpen && roleSettings.isOpen,
       roleId: roleSettings.roleId,
       roleTitle: roleSettings.roleTitle,
+      department: roleSettings.department || roleSettings.roleTitle,
+      badge: roleSettings.badge || roleSettings.roleId.toUpperCase(),
+      categoryTag: roleSettings.categoryTag || "",
+      eligibleBranches: roleSettings.eligibleBranches || [],
+      skills: roleSettings.skills || [],
+      requirements: roleSettings.requirements || [],
+      location: roleSettings.location || "Hyderabad",
       headline: roleSettings.headline,
       description: roleSettings.description,
       closedMessage: roleSettings.closedMessage,
@@ -24,8 +31,19 @@ export async function GET(req: NextRequest) {
       fields: (roleSettings.fields || []).filter((f) => f.enabled),
     });
 
-    if (role === "btech") {
-      const roleConfig = sanitizeRole(settings.btech);
+    if (role) {
+      const matchedRole =
+        settings.roles.find((r) => r.roleId === role) ||
+        (role === "btech" ? settings.btech : role === "mba" ? settings.mba : undefined);
+
+      if (!matchedRole) {
+        return NextResponse.json(
+          { success: false, error: `Role '${role}' not found` },
+          { status: 404 }
+        );
+      }
+
+      const roleConfig = sanitizeRole(matchedRole);
       return NextResponse.json(
         {
           success: true,
@@ -42,28 +60,12 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    if (role === "mba") {
-      const roleConfig = sanitizeRole(settings.mba);
-      return NextResponse.json(
-        {
-          success: true,
-          data: roleConfig,
-          roleConfig,
-          globalOpen: settings.globalOpen,
-          activeBinName: activeBin?.name || "Active Cohort",
-        },
-        {
-          headers: {
-            "Cache-Control": "no-store, no-cache, must-revalidate",
-          },
-        }
-      );
-    }
-
+    const sanitizedRoles = settings.roles.map(sanitizeRole);
     const dataObj = {
       globalOpen: settings.globalOpen,
       btech: sanitizeRole(settings.btech),
       mba: sanitizeRole(settings.mba),
+      roles: sanitizedRoles,
       activeBinName: activeBin?.name || "Active Cohort",
     };
 

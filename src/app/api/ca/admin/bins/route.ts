@@ -19,6 +19,11 @@ export async function POST(req: NextRequest) {
     const name = body.name?.trim();
     const description = body.description?.trim() || "";
     const targetRole = body.targetRole || "all";
+    const connectedDepartments: string[] = Array.isArray(body.connectedDepartments)
+      ? body.connectedDepartments
+      : targetRole === "all"
+      ? ["All Departments"]
+      : [targetRole];
 
     if (!name) {
       return NextResponse.json(
@@ -35,18 +40,27 @@ export async function POST(req: NextRequest) {
       name,
       description,
       targetRole,
+      connectedDepartments,
       status: "active",
       createdAt: new Date().toISOString(),
       applicationCount: 0,
     };
 
     const updatedBins = [...settings.bins, newBin];
+    const updatedRoles = (settings.roles || []).map((r) => {
+      if (targetRole === "all" || connectedDepartments.includes(r.roleId) || connectedDepartments.includes(r.department || r.roleTitle)) {
+        return { ...r, targetBinId: newBinId };
+      }
+      return r;
+    });
+
     const updatedSettings = {
       ...settings,
       bins: updatedBins,
       activeBinId: newBinId, // newly created bin becomes active intake bin
       btech: { ...settings.btech, targetBinId: newBinId },
       mba: { ...settings.mba, targetBinId: newBinId },
+      roles: updatedRoles,
     };
 
     await saveCareerFormSettings(updatedSettings);

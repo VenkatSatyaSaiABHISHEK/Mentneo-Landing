@@ -5,7 +5,22 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import CareerNavbar from "@/components/career/CareerNavbar";
 import CareerFooter from "@/components/career/CareerFooter";
-import { ArrowRight, BrainCircuit, Briefcase, MapPin, CheckCircle2, Lock } from "lucide-react";
+import { ArrowRight, BrainCircuit, Briefcase, MapPin, CheckCircle2, Lock, Code2, Cpu, TrendingUp, Terminal } from "lucide-react";
+
+interface PublicRoleConfig {
+  isOpen: boolean;
+  roleId: string;
+  roleTitle: string;
+  department?: string;
+  badge?: string;
+  categoryTag?: string;
+  eligibleBranches?: string[];
+  skills?: string[];
+  requirements?: string[];
+  location?: string;
+  headline: string;
+  description: string;
+}
 
 export default function CareerPortalPage() {
   const openingsRef = useRef<HTMLDivElement>(null);
@@ -13,6 +28,7 @@ export default function CareerPortalPage() {
     globalOpen: boolean;
     btech: { isOpen: boolean };
     mba: { isOpen: boolean };
+    roles: PublicRoleConfig[];
   } | null>(null);
 
   useEffect(() => {
@@ -22,11 +38,13 @@ export default function CareerPortalPage() {
         if (res.ok) {
           const json = await res.json();
           const d = json.data || json;
-          if (json.success && d && d.btech && d.mba) {
+          if (json.success && d) {
+            const rolesList: PublicRoleConfig[] = Array.isArray(d.roles) ? d.roles : [];
             setFormConfig({
               globalOpen: Boolean(d.globalOpen),
-              btech: { isOpen: Boolean(d.btech.isOpen) },
-              mba: { isOpen: Boolean(d.mba.isOpen) },
+              btech: { isOpen: Boolean(d.btech?.isOpen) },
+              mba: { isOpen: Boolean(d.mba?.isOpen) },
+              roles: rolesList,
             });
           }
         }
@@ -37,10 +55,22 @@ export default function CareerPortalPage() {
     loadConfig();
   }, []);
 
+  const openRoles = formConfig
+    ? formConfig.roles.filter((r) => formConfig.globalOpen && r.isOpen)
+    : [];
   const btechOpen = Boolean(formConfig ? formConfig.globalOpen && formConfig.btech?.isOpen : false);
   const mbaOpen = Boolean(formConfig ? formConfig.globalOpen && formConfig.mba?.isOpen : false);
-  const anyOpen = btechOpen || mbaOpen;
-  const onlyOneOpen = (btechOpen && !mbaOpen) || (!btechOpen && mbaOpen);
+  const anyOpen = openRoles.length > 0 || btechOpen || mbaOpen;
+  const onlyOneOpen = openRoles.length === 1;
+
+  const getRoleIcon = (roleId: string) => {
+    if (roleId.includes("sales") || roleId === "mba") return <Briefcase className="w-5 h-5 text-black" />;
+    if (roleId.includes("hardware")) return <Cpu className="w-5 h-5 text-black" />;
+    if (roleId.includes("iot")) return <Terminal className="w-5 h-5 text-black" />;
+    if (roleId.includes("development") || roleId.includes("dev")) return <Code2 className="w-5 h-5 text-black" />;
+    if (roleId.includes("growth") || roleId.includes("marketing")) return <TrendingUp className="w-5 h-5 text-black" />;
+    return <BrainCircuit className="w-5 h-5 text-black" />;
+  };
 
   // Automatic gentle scroll to openings after 5 seconds if user hasn't scrolled yet
   useEffect(() => {
@@ -161,200 +191,101 @@ export default function CareerPortalPage() {
             </div>
           ) : anyOpen ? (
             <div className={onlyOneOpen ? "max-w-2xl mx-auto" : "grid grid-cols-1 md:grid-cols-2 gap-8"}>
-              {/* ─── ROLE 1: B.TECH (MACHINE LEARNING) ─── */}
-              {btechOpen && (
+              {openRoles.map((role) => (
                 <div
-                  id="btech"
+                  key={role.roleId}
+                  id={role.roleId}
                   className="relative p-8 sm:p-9 rounded-2xl border border-[#E5E5E5] bg-white hover:border-black/40 transition-all duration-300 shadow-[0_2px_16px_rgba(0,0,0,0.02)] flex flex-col justify-between"
                 >
                   <div>
                     {/* Tags row */}
                     <div className="flex flex-wrap items-center gap-2 mb-5">
                       <span className="px-3 py-1 rounded-full bg-[#111111] text-white text-[11px] font-semibold tracking-wide">
-                        B.Tech
+                        {role.badge || role.department || role.roleId}
                       </span>
                       <span className="px-3 py-1 rounded-full border border-emerald-500/30 bg-emerald-50 text-emerald-800 text-[11px] font-semibold flex items-center gap-1.5">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                         Applications Open
                       </span>
-                      <span className="px-3 py-1 rounded-full border border-[#E5E5E5] bg-[#FBFBFA] text-[#444444] text-[11px] font-medium">
-                        Machine Learning
-                      </span>
+                      {role.categoryTag && (
+                        <span className="px-3 py-1 rounded-full border border-[#E5E5E5] bg-[#FBFBFA] text-[#444444] text-[11px] font-medium">
+                          {role.categoryTag}
+                        </span>
+                      )}
                       <span className="px-3 py-1 rounded-full border border-[#E5E5E5] bg-[#FBFBFA] text-[#444444] text-[11px] font-medium flex items-center gap-1">
                         <MapPin className="w-3 h-3 text-[#666666]" />
-                        Hyderabad
+                        {role.location || "Hyderabad"}
                       </span>
                     </div>
 
                     {/* Role Title */}
                     <div className="flex items-start gap-3 mb-3">
                       <div className="w-10 h-10 rounded-xl bg-[#F5F5F5] border border-[#EAEAEA] flex items-center justify-center shrink-0 mt-0.5">
-                        <BrainCircuit className="w-5 h-5 text-black" />
+                        {getRoleIcon(role.roleId)}
                       </div>
                       <div>
                         <h3 className="text-2xl font-medium tracking-tight text-black">
-                          Machine Learning Engineer
+                          {role.roleTitle}
                         </h3>
-                        <p className="text-xs text-[#777777] mt-0.5">
-                          Core AI &amp; Foundation Model Architecture
-                        </p>
+                        <p className="text-xs text-[#777777] mt-0.5">{role.headline}</p>
                       </div>
                     </div>
 
                     {/* Description */}
                     <p className="text-sm text-[#444444] leading-relaxed mt-4">
-                      Work directly on Mentneo&apos;s proprietary foundation models, real-time voice synthesis kernels,
-                      agentic reasoning systems, and high-performance inference pipelines.
+                      {role.description}
                     </p>
 
                     {/* Key Skills Tags */}
-                    <div className="mt-6">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-[#888888] block mb-2">
-                        Key Technical Focus
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          "Python",
-                          "PyTorch",
-                          "Transformers",
-                          "LLM Fine-Tuning",
-                          "Vector Databases",
-                          "TensorRT",
-                          "CUDA",
-                          "Model Quantization",
-                        ].map((skill) => (
-                          <span
-                            key={skill}
-                            className="px-2.5 py-1 rounded-md bg-[#F7F7F7] border border-[#EBEBEB] text-[11px] text-[#333333]"
-                          >
-                            {skill}
-                          </span>
-                        ))}
+                    {role.skills && role.skills.length > 0 && (
+                      <div className="mt-6">
+                        <span className="text-[11px] font-mono uppercase tracking-wider text-[#888888] block mb-2">
+                          Key Focus Areas
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {role.skills.map((skill) => (
+                            <span
+                              key={skill}
+                              className="px-2.5 py-1 rounded-md bg-[#F7F7F7] border border-[#EBEBEB] text-[11px] text-[#333333]"
+                            >
+                              {skill}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
-                    {/* Candidate Requirements */}
+                    {/* Candidate Requirements & Eligible Branches */}
                     <div className="mt-6 pt-5 border-t border-[#EAEAEA] space-y-2 text-xs text-[#555555]">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-black shrink-0" />
-                        <span>Graduating B.Tech / B.E (CSE, AI/ML, Data Science, ECE &amp; allied)</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-black shrink-0" />
-                        <span>Full-time in-person role at Mentneo Labs, Hyderabad</span>
-                      </div>
+                      {role.eligibleBranches && role.eligibleBranches.length > 0 && (
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-black shrink-0" />
+                          <span>
+                            Eligible Branches: <strong>{role.eligibleBranches.join(", ")}</strong>
+                          </span>
+                        </div>
+                      )}
+                      {(role.requirements || []).map((reqText, idx) => (
+                        <div key={idx} className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-black shrink-0" />
+                          <span>{reqText}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
                   {/* Action Button */}
                   <div className="mt-8 pt-4">
                     <Link
-                      href="/career/apply/btech"
+                      href={`/career/apply/${role.roleId}`}
                       className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-black text-white text-xs font-semibold hover:bg-[#222222] transition-all shadow-sm"
                     >
-                      <span>Apply for Machine Learning Engineer</span>
+                      <span>Apply for {role.roleTitle}</span>
                       <ArrowRight className="w-4 h-4" />
                     </Link>
                   </div>
                 </div>
-              )}
-
-              {/* ─── ROLE 2: MBA (MANAGEMENT & OPERATIONS) ─── */}
-              {mbaOpen && (
-                <div
-                  id="mba"
-                  className="relative p-8 sm:p-9 rounded-2xl border border-[#E5E5E5] bg-white hover:border-black/40 transition-all duration-300 shadow-[0_2px_16px_rgba(0,0,0,0.02)] flex flex-col justify-between"
-                >
-                  <div>
-                    {/* Tags row */}
-                    <div className="flex flex-wrap items-center gap-2 mb-5">
-                      <span className="px-3 py-1 rounded-full bg-[#111111] text-white text-[11px] font-semibold tracking-wide">
-                        MBA
-                      </span>
-                      <span className="px-3 py-1 rounded-full border border-emerald-500/30 bg-emerald-50 text-emerald-800 text-[11px] font-semibold flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        Applications Open
-                      </span>
-                      <span className="px-3 py-1 rounded-full border border-[#E5E5E5] bg-[#FBFBFA] text-[#444444] text-[11px] font-medium">
-                        Management &amp; Growth
-                      </span>
-                      <span className="px-3 py-1 rounded-full border border-[#E5E5E5] bg-[#FBFBFA] text-[#444444] text-[11px] font-medium flex items-center gap-1">
-                        <MapPin className="w-3 h-3 text-[#666666]" />
-                        Hyderabad
-                      </span>
-                    </div>
-
-                    {/* Role Title */}
-                    <div className="flex items-start gap-3 mb-3">
-                      <div className="w-10 h-10 rounded-xl bg-[#F5F5F5] border border-[#EAEAEA] flex items-center justify-center shrink-0 mt-0.5">
-                        <Briefcase className="w-5 h-5 text-black" />
-                      </div>
-                      <div>
-                        <h3 className="text-2xl font-medium tracking-tight text-black">
-                          Management &amp; Business Operations
-                        </h3>
-                        <p className="text-xs text-[#777777] mt-0.5">
-                          Enterprise Strategy &amp; GTM Scaling
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Description */}
-                    <p className="text-sm text-[#444444] leading-relaxed mt-4">
-                      Lead commercial expansion, enterprise client engagements, institutional partnerships,
-                      and strategic operational scale for Mentneo&apos;s sovereign artificial intelligence products.
-                    </p>
-
-                    {/* Key Skills Tags */}
-                    <div className="mt-6">
-                      <span className="text-[11px] font-mono uppercase tracking-wider text-[#888888] block mb-2">
-                        Key Focus Areas
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          "Enterprise Strategy",
-                          "Corporate Partnerships",
-                          "Growth Operations",
-                          "B2B Commercials",
-                          "Market Intelligence",
-                          "Client Engagements",
-                          "Business Analytics",
-                        ].map((skill) => (
-                          <span
-                            key={skill}
-                            className="px-2.5 py-1 rounded-md bg-[#F7F7F7] border border-[#EBEBEB] text-[11px] text-[#333333]"
-                          >
-                            {skill}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Candidate Requirements */}
-                    <div className="mt-6 pt-5 border-t border-[#EAEAEA] space-y-2 text-xs text-[#555555]">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-black shrink-0" />
-                        <span>Graduating MBA / PGDM (Marketing, Strategy, Operations, General Mgmt)</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-black shrink-0" />
-                        <span>Full-time in-person role at Mentneo Labs, Hyderabad</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Action Button */}
-                  <div className="mt-8 pt-4">
-                    <Link
-                      href="/career/apply/mba"
-                      className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-black text-white text-xs font-semibold hover:bg-[#222222] transition-all shadow-sm"
-                    >
-                      <span>Apply for Management &amp; Business Operations</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
-                  </div>
-                </div>
-              )}
+              ))}
             </div>
           ) : (
             /* ─── ALL APPLICATIONS CLOSED STATE ─── */

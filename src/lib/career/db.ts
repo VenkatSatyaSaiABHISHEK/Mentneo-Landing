@@ -15,7 +15,7 @@ export interface PositionRecord {
 export interface ApplicationRecord {
   id: number;
   application_reference: string;
-  applicant_type: "btech" | "mba" | "internship";
+  applicant_type: string;
   full_name: string;
   email: string;
   mobile: string;
@@ -330,8 +330,23 @@ export async function dbExecute(
  * Generates an architectural application reference code:
  * E.g., MNT-2026-BT-A98F2 or MNT-2026-MB-7C2E1
  */
-export function generateApplicationReference(type: "btech" | "mba" | "internship"): string {
-  const prefix = type === "btech" ? "BT" : type === "mba" ? "MB" : "IN";
+export function generateApplicationReference(type: string): string {
+  const prefixMap: Record<string, string> = {
+    btech: "BT",
+    mba: "MB",
+    internship: "IN",
+    "saadhyam-development": "SD",
+    "saadhyam-sales": "SS",
+    "gahana-hardware": "GH",
+    "gahana-iot-software": "GI",
+  };
+  const prefix =
+    prefixMap[type] ||
+    type
+      .replace(/[^a-zA-Z]/g, "")
+      .slice(0, 2)
+      .toUpperCase() ||
+    "CR";
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
   for (let i = 0; i < 5; i++) {

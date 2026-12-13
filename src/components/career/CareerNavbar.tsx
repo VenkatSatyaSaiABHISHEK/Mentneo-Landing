@@ -73,14 +73,20 @@ export default function CareerNavbar({ isOpen, btechOpen: propBtechOpen, mbaOpen
           </span>
         </Link>
 
-        {/* Center / Right Clean Menu with Solid Dark Text (No Blinking Dots, No Admin Buttons) */}
+        {/* Center / Right Clean Menu with Solid Dark Text */}
         <nav className="hidden md:flex items-center gap-8 text-[14px] font-medium text-[#111111]">
+          <Link
+            href="/career#openings"
+            className="text-[#111111] hover:text-black transition-colors"
+          >
+            Open Positions
+          </Link>
           {btechActive && (
             <Link
               href="/career#btech"
               className="text-[#111111] hover:text-black transition-colors"
             >
-              B.Tech (Machine Learning)
+              B.Tech ML
             </Link>
           )}
           {mbaActive && (

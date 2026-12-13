@@ -29,7 +29,7 @@ import {
   Unlock,
   CheckCircle2,
 } from "lucide-react";
-import type { CareerFormSettings, FormBin, FormFieldConfig } from "@/lib/career/form-config";
+import type { CareerFormSettings, FormBin, FormFieldConfig, RoleFormSettings } from "@/lib/career/form-config";
 
 interface OverviewMetrics {
   total: number;
@@ -47,7 +47,7 @@ interface OverviewMetrics {
 interface ApplicationSummary {
   id: number;
   application_reference: string;
-  applicant_type: "btech" | "mba" | "internship";
+  applicant_type: string;
   full_name: string;
   email: string;
   mobile: string;
@@ -94,13 +94,24 @@ export default function AdminPage() {
   const [formSettings, setFormSettings] = useState<CareerFormSettings | null>(null);
   const [formSettingsSaving, setFormSettingsSaving] = useState(false);
   const [settingsFeedback, setSettingsFeedback] = useState<string>("");
-  const [studioRole, setStudioRole] = useState<"btech" | "mba">("btech");
+  const [studioRole, setStudioRole] = useState<string>("saadhyam-development");
+
+  // New Role Modal
+  const [newRoleModalOpen, setNewRoleModalOpen] = useState(false);
+  const [newRoleTitle, setNewRoleTitle] = useState("");
+  const [newRoleDepartment, setNewRoleDepartment] = useState("");
+  const [newRoleBadge, setNewRoleBadge] = useState("");
+  const [newRoleBranches, setNewRoleBranches] = useState("CSE, AI & DS, IT");
+  const [newRoleSkills, setNewRoleSkills] = useState("");
+  const [newRoleHeadline, setNewRoleHeadline] = useState("");
+  const [newRoleDescription, setNewRoleDescription] = useState("");
+  const [newRoleTargetBinId, setNewRoleTargetBinId] = useState("");
 
   // New Bin Modal
   const [newBinModalOpen, setNewBinModalOpen] = useState(false);
   const [newBinName, setNewBinName] = useState("");
   const [newBinDesc, setNewBinDesc] = useState("");
-  const [newBinRole, setNewBinRole] = useState<"all" | "btech" | "mba">("all");
+  const [newBinRole, setNewBinRole] = useState<string>("all");
   const [newBinCreating, setNewBinCreating] = useState(false);
 
   // Delete Bin Modal
@@ -375,6 +386,14 @@ export default function AdminPage() {
     if (!newBinName.trim()) return;
     setNewBinCreating(true);
     try {
+      const connectedDepts =
+        newBinRole === "all"
+          ? ["All Departments"]
+          : [
+              formSettings?.roles?.find((r) => r.roleId === newBinRole)?.department ||
+                formSettings?.roles?.find((r) => r.roleId === newBinRole)?.roleTitle ||
+                newBinRole,
+            ];
       const res = await fetch("/api/ca/admin/bins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -382,6 +401,7 @@ export default function AdminPage() {
           name: newBinName.trim(),
           description: newBinDesc.trim() || `Intake cohort created on ${new Date().toLocaleDateString()}`,
           targetRole: newBinRole,
+          connectedDepartments: connectedDepts,
         }),
       });
       const json = await res.json();
@@ -403,6 +423,28 @@ export default function AdminPage() {
     }
   };
 
+  const getActiveRoleConfig = (roleId: string): RoleFormSettings | undefined => {
+    if (!formSettings) return undefined;
+    return (
+      formSettings.roles?.find((r) => r.roleId === roleId) ||
+      (roleId === "btech" ? formSettings.btech : roleId === "mba" ? formSettings.mba : undefined)
+    );
+  };
+
+  const updateRoleInSettings = (
+    settings: CareerFormSettings,
+    roleId: string,
+    updater: (r: RoleFormSettings) => RoleFormSettings
+  ): CareerFormSettings => {
+    const updatedRoles = (settings.roles || []).map((r) => (r.roleId === roleId ? updater(r) : r));
+    return {
+      ...settings,
+      roles: updatedRoles,
+      btech: roleId === "btech" ? updater(settings.btech) : settings.btech,
+      mba: roleId === "mba" ? updater(settings.mba) : settings.mba,
+    };
+  };
+
   const toggleGlobalOpen = async () => {
     if (!formSettings) return;
     const updated: CareerFormSettings = {
@@ -413,45 +455,139 @@ export default function AdminPage() {
     await handleSaveSettings(updated);
   };
 
-  const toggleRoleOpen = async (role: "btech" | "mba") => {
+  const toggleRoleOpen = async (roleId: string) => {
     if (!formSettings) return;
-    const updated: CareerFormSettings = {
-      ...formSettings,
-      [role]: {
-        ...formSettings[role],
-        isOpen: !formSettings[role].isOpen,
-      },
-    };
+    const updated = updateRoleInSettings(formSettings, roleId, (r) => ({
+      ...r,
+      isOpen: !r.isOpen,
+    }));
     setFormSettings(updated);
     await handleSaveSettings(updated);
   };
 
-  const toggleFieldEnabled = (role: "btech" | "mba", fieldId: string) => {
+  const handleUpdateRoleTargetBin = async (roleId: string, targetBinId: string) => {
     if (!formSettings) return;
-    const targetFields = formSettings[role].fields.map((f) => {
-      if (f.id === fieldId) {
-        return { ...f, enabled: !f.enabled };
-      }
-      return f;
-    });
-    setFormSettings({
-      ...formSettings,
-      [role]: { ...formSettings[role], fields: targetFields },
-    });
+    const updated = updateRoleInSettings(formSettings, roleId, (r) => ({
+      ...r,
+      targetBinId,
+    }));
+    setFormSettings(updated);
+    await handleSaveSettings(updated);
   };
 
-  const toggleFieldRequired = (role: "btech" | "mba", fieldId: string) => {
-    if (!formSettings) return;
-    const targetFields = formSettings[role].fields.map((f) => {
-      if (f.id === fieldId) {
-        return { ...f, required: !f.required };
-      }
-      return f;
-    });
-    setFormSettings({
+  const handleCreateNewRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formSettings || !newRoleTitle.trim()) return;
+    const slug =
+      newRoleTitle
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "") || `role-${Date.now()}`;
+    const uniqueId = formSettings.roles.some((r) => r.roleId === slug)
+      ? `${slug}-${Date.now().toString(36)}`
+      : slug;
+    const branches = newRoleBranches
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const skills = newRoleSkills
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const targetBinId = newRoleTargetBinId || formSettings.activeBinId || formSettings.bins[0]?.id || "bin-1";
+
+    const newRole: RoleFormSettings = {
+      isOpen: true,
+      roleId: uniqueId,
+      roleTitle: newRoleTitle.trim(),
+      department: newRoleDepartment.trim() || newRoleTitle.trim(),
+      badge: newRoleBadge.trim() || "Career Path",
+      categoryTag: newRoleDepartment.trim() || "Mentneo",
+      eligibleBranches: branches,
+      skills,
+      requirements: [
+        ...(branches.length > 0 ? [`Eligible Branches: ${branches.join(", ")}`] : []),
+        "Full-time in-person role at Mentneo Labs, Hyderabad",
+      ],
+      location: "Hyderabad",
+      headline: newRoleHeadline.trim() || `${newRoleTitle.trim()} · Mentneo`,
+      description:
+        newRoleDescription.trim() ||
+        `Join Mentneo's ${newRoleDepartment.trim() || newRoleTitle.trim()} team in Hyderabad.`,
+      targetBinId,
+      closedMessage: `Applications for ${newRoleTitle.trim()} are currently closed.`,
+      isCustomRole: true,
+      fields: [
+        { id: "fullName", label: "Full Legal Name", type: "text", placeholder: "e.g. John Doe", step: 1, enabled: true, required: true },
+        { id: "email", label: "Email Address", type: "email", placeholder: "e.g. john@university.edu", step: 1, enabled: true, required: true },
+        { id: "mobile", label: "Mobile Number", type: "tel", placeholder: "e.g. +91 98765 43210", step: 1, enabled: true, required: true },
+        { id: "collegeRollNumber", label: "College Roll / Registration Number", type: "text", placeholder: "e.g. 21B01A0501", step: 1, enabled: true, required: true },
+        { id: "collegeName", label: "College / University Name", type: "text", placeholder: "e.g. KIET Group of Institutions", step: 2, enabled: true, required: true },
+        {
+          id: "branch",
+          label: "Branch / Specialization",
+          type: branches.length > 0 ? "select" : "text",
+          step: 2,
+          enabled: true,
+          required: true,
+          options: branches.length > 0 ? branches : undefined,
+        },
+        { id: "currentCgpa", label: "Current CGPA (or Percentage)", type: "text", placeholder: "e.g. 8.50 / 10", step: 2, enabled: true, required: true },
+        { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2024", "2025", "2026", "2027", "2028"] },
+        { id: "positions", label: "Target Position Track", type: "select", step: 3, enabled: true, required: true, options: [newRoleTitle.trim()] },
+        { id: "technicalSkills", label: "Core Skills & Domain Experience", type: "textarea", placeholder: "Describe your relevant skills and projects.", step: 4, enabled: true, required: true },
+        { id: "githubUrl", label: "GitHub / Portfolio URL", type: "url", placeholder: "https://github.com/yourhandle", step: 4, enabled: true, required: false },
+        { id: "linkedinUrl", label: "LinkedIn Profile URL", type: "url", placeholder: "https://linkedin.com/in/yourprofile", step: 4, enabled: true, required: false },
+        { id: "relocationWillingness", label: "Are you willing to work in-person at Mentneo Labs, Hyderabad?", type: "select", step: 5, enabled: true, required: true, options: ["Yes", "No"] },
+        { id: "resume", label: "Curriculum Vitae / Resume (PDF)", type: "file", helpText: "Upload PDF up to 4 MB", step: 7, enabled: true, required: true },
+      ],
+    };
+
+    const updated: CareerFormSettings = {
       ...formSettings,
-      [role]: { ...formSettings[role], fields: targetFields },
-    });
+      roles: [...(formSettings.roles || []), newRole],
+    };
+    setFormSettings(updated);
+    setStudioRole(uniqueId);
+    setNewRoleModalOpen(false);
+    setNewRoleTitle("");
+    setNewRoleDepartment("");
+    setNewRoleBadge("");
+    setNewRoleSkills("");
+    setNewRoleHeadline("");
+    setNewRoleDescription("");
+    await handleSaveSettings(updated);
+  };
+
+  const handleDeleteCustomRole = async (roleId: string) => {
+    if (!formSettings) return;
+    const updated: CareerFormSettings = {
+      ...formSettings,
+      roles: formSettings.roles.filter((r) => r.roleId !== roleId),
+    };
+    setFormSettings(updated);
+    if (studioRole === roleId) {
+      setStudioRole(updated.roles[0]?.roleId || "btech");
+    }
+    await handleSaveSettings(updated);
+  };
+
+  const toggleFieldEnabled = (roleId: string, fieldId: string) => {
+    if (!formSettings) return;
+    const updated = updateRoleInSettings(formSettings, roleId, (r) => ({
+      ...r,
+      fields: r.fields.map((f) => (f.id === fieldId ? { ...f, enabled: !f.enabled } : f)),
+    }));
+    setFormSettings(updated);
+  };
+
+  const toggleFieldRequired = (roleId: string, fieldId: string) => {
+    if (!formSettings) return;
+    const updated = updateRoleInSettings(formSettings, roleId, (r) => ({
+      ...r,
+      fields: r.fields.map((f) => (f.id === fieldId ? { ...f, required: !f.required } : f)),
+    }));
+    setFormSettings(updated);
   };
 
   const handleAddCustomField = (e: React.FormEvent) => {
@@ -476,11 +612,11 @@ export default function AdminPage() {
           : undefined,
     };
 
-    const targetFields = [...formSettings[studioRole].fields, newField];
-    setFormSettings({
-      ...formSettings,
-      [studioRole]: { ...formSettings[studioRole], fields: targetFields },
-    });
+    const updated = updateRoleInSettings(formSettings, studioRole, (r) => ({
+      ...r,
+      fields: [...r.fields, newField],
+    }));
+    setFormSettings(updated);
     setCustomFieldModalOpen(false);
     setNewFieldLabel("");
     setNewFieldKey("");
@@ -489,13 +625,13 @@ export default function AdminPage() {
     setNewFieldRequired(false);
   };
 
-  const handleDeleteCustomField = (role: "btech" | "mba", fieldId: string) => {
+  const handleDeleteCustomField = (roleId: string, fieldId: string) => {
     if (!formSettings) return;
-    const targetFields = formSettings[role].fields.filter((f) => f.id !== fieldId);
-    setFormSettings({
-      ...formSettings,
-      [role]: { ...formSettings[role], fields: targetFields },
-    });
+    const updated = updateRoleInSettings(formSettings, roleId, (r) => ({
+      ...r,
+      fields: r.fields.filter((f) => f.id !== fieldId),
+    }));
+    setFormSettings(updated);
   };
 
   useEffect(() => {
@@ -1099,9 +1235,12 @@ export default function AdminPage() {
                   }}
                   className="px-3 py-1.5 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs text-[#0B0C0E] focus:outline-none"
                 >
-                  <option value="all">All Cohorts</option>
-                  <option value="btech">BTech Hiring</option>
-                  <option value="mba">MBA Hiring</option>
+                  <option value="all">All Cohorts &amp; Departments</option>
+                  {(formSettings?.roles || []).map((r) => (
+                    <option key={r.roleId} value={r.roleId}>
+                      {r.department || r.roleTitle}
+                    </option>
+                  ))}
                   <option value="internship">Internship</option>
                 </select>
 
@@ -1589,6 +1728,9 @@ export default function AdminPage() {
                 <div className="space-y-3">
                   {binsList.map((bin) => {
                     const isActive = bin.id === formSettings?.activeBinId;
+                    const connectedRoles = (formSettings?.roles || []).filter(
+                      (r) => (r.targetBinId || formSettings?.activeBinId) === bin.id
+                    );
                     return (
                       <div
                         key={bin.id}
@@ -1598,7 +1740,7 @@ export default function AdminPage() {
                             : "border-[#E9E7E1] bg-[#FAFAFA] hover:bg-white"
                         }`}
                       >
-                        <div className="space-y-1">
+                        <div className="space-y-1.5">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-xs text-[#0B0C0E]">{bin.name}</span>
                             <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-white border border-[#E9E7E1] text-[#737883]">
@@ -1616,6 +1758,34 @@ export default function AdminPage() {
                             )}
                           </div>
                           <p className="text-xs text-[#737883] leading-relaxed">{bin.description}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                            <span className="font-mono text-[10px] uppercase text-[#737883]">
+                              Connected Departments:
+                            </span>
+                            {connectedRoles.length > 0 ? (
+                              connectedRoles.map((cr) => (
+                                <span
+                                  key={cr.roleId}
+                                  className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200"
+                                >
+                                  {cr.department || cr.roleTitle}
+                                </span>
+                              ))
+                            ) : bin.connectedDepartments && bin.connectedDepartments.length > 0 ? (
+                              bin.connectedDepartments.map((dept) => (
+                                <span
+                                  key={dept}
+                                  className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200"
+                                >
+                                  {dept}
+                                </span>
+                              ))
+                            ) : (
+                              <span className="text-[10px] font-mono text-[#999999]">
+                                Historical Archive ({bin.targetRole || "all"})
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <div className="flex items-center gap-2.5 shrink-0">
@@ -1661,244 +1831,360 @@ export default function AdminPage() {
               </div>
             </div>
 
-            {/* SECTION 2: ROLE APPLICATION FORMS & DYNAMIC FIELD STUDIO */}
-            <div className="p-6 rounded-3xl border border-[#E9E7E1] bg-white shadow-sm space-y-6">
-              {/* Role Sub-Tabs & Role Open/Close Switch */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E9E7E1]">
-                <div className="flex items-center gap-2">
+            {/* SECTION 1.5: CAREER PATHS & ROLES MANAGER (ON/OFF + BIN MAPPING + ADD ROLE) */}
+            {formSettings && (
+              <div className="p-6 rounded-3xl border border-[#E9E7E1] bg-white shadow-sm space-y-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E9E7E1]">
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#0B0C0E]">
+                      Career Paths &amp; Department Roles Manager
+                    </h3>
+                    <p className="text-[11px] text-[#737883]">
+                      Turn individual career paths ON/OFF, add new roles, and see or change which bin each department&apos;s data routes into.
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setStudioRole("btech")}
-                    className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                      studioRole === "btech"
-                        ? "bg-[#2F5BFF] text-white shadow-sm"
-                        : "bg-[#FAFAFA] text-[#4A4E57] hover:bg-[#F0EFEB]"
-                    }`}
+                    onClick={() => {
+                      setNewRoleTargetBinId(formSettings.activeBinId || formSettings.bins[0]?.id || "bin-1");
+                      setNewRoleModalOpen(true);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-[#2F5BFF] hover:bg-[#2563EB] text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 shrink-0"
                   >
-                    B.Tech Machine Learning Track
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStudioRole("mba")}
-                    className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                      studioRole === "mba"
-                        ? "bg-[#2F5BFF] text-white shadow-sm"
-                        : "bg-[#FAFAFA] text-[#4A4E57] hover:bg-[#F0EFEB]"
-                    }`}
-                  >
-                    MBA Management &amp; Operations Track
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add New Role</span>
                   </button>
                 </div>
 
-                {formSettings && (
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-[#737883]">
-                      Role Status: <strong>{formSettings[studioRole].isOpen ? "OPEN" : "CLOSED"}</strong>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => toggleRoleOpen(studioRole)}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-mono font-semibold transition-all flex items-center gap-1.5 ${
-                        formSettings[studioRole].isOpen
-                          ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                          : "bg-rose-100 text-rose-800 hover:bg-rose-200"
-                      }`}
-                    >
-                      {formSettings[studioRole].isOpen ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-                      <span>{formSettings[studioRole].isOpen ? "Turn Form OFF" : "Turn Form ON"}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Role Header Info */}
-              {formSettings && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl border border-[#E9E7E1] bg-[#FAFAFA]">
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase text-[#737883] mb-1">
-                      Role Headline
-                    </label>
-                    <input
-                      type="text"
-                      value={formSettings[studioRole].headline}
-                      onChange={(e) => {
-                        setFormSettings({
-                          ...formSettings,
-                          [studioRole]: { ...formSettings[studioRole], headline: e.target.value },
-                        });
-                      }}
-                      className="w-full px-3 py-1.5 rounded-xl border border-[#E9E7E1] bg-white text-xs font-medium text-[#0B0C0E]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-mono uppercase text-[#737883] mb-1">
-                      Message Shown When Application is Closed
-                    </label>
-                    <input
-                      type="text"
-                      value={formSettings[studioRole].closedMessage}
-                      onChange={(e) => {
-                        setFormSettings({
-                          ...formSettings,
-                          [studioRole]: { ...formSettings[studioRole], closedMessage: e.target.value },
-                        });
-                      }}
-                      className="w-full px-3 py-1.5 rounded-xl border border-[#E9E7E1] bg-white text-xs font-medium text-[#0B0C0E]"
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Field Configuration Header & Action */}
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="text-sm font-semibold text-[#0B0C0E]">Form Field Requirements &amp; Steps</h4>
-                  <p className="text-xs text-[#737883]">
-                    Toggle field visibility and mark requirements as mandatory so candidates cannot go to the next step without filling.
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNewFieldStep(6);
-                    setCustomFieldModalOpen(true);
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl border border-[#2F5BFF] bg-[#2F5BFF]/10 text-[#2F5BFF] hover:bg-[#2F5BFF] hover:text-white text-xs font-medium transition-all flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>+ Add Custom Question</span>
-                </button>
-              </div>
-
-              {/* Step-by-Step Fields Studio */}
-              {formSettings && (
-                <div className="space-y-6">
-                  {[1, 2, 3, 4, 5, 6, 7].map((stepNumber) => {
-                    const stepFields = formSettings[studioRole].fields.filter((f) => f.step === stepNumber);
-                    if (stepFields.length === 0 && stepNumber !== 6) return null;
-
-                    const stepLabels: Record<number, string> = {
-                      1: "Step 1: Personal & Identification Details",
-                      2: "Step 2: Academic Qualifications",
-                      3: "Step 3: Target Role & Position Track",
-                      4: "Step 4: Technical Skills & Profile Links",
-                      5: "Step 5: Relocation & In-person Presence",
-                      6: "Step 6: Custom Role Questions & Assessments",
-                      7: "Step 7: Curriculum Vitae / Resume Document",
-                    };
-
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {(formSettings.roles || []).map((role) => {
+                    const effectiveBinId = role.targetBinId || formSettings.activeBinId;
+                    const isSelected = studioRole === role.roleId;
                     return (
-                      <div key={stepNumber} className="border border-[#E9E7E1] rounded-2xl overflow-hidden bg-white">
-                        <div className="px-4 py-2.5 bg-[#FAFAFA] border-b border-[#E9E7E1] flex items-center justify-between">
-                          <span className="font-mono text-xs font-bold text-[#0B0C0E]">
-                            {stepLabels[stepNumber] || `Step ${stepNumber}`}
-                          </span>
-                          <span className="text-[11px] text-[#737883] font-mono">
-                            {stepFields.length} field{stepFields.length !== 1 ? "s" : ""}
-                          </span>
+                      <div
+                        key={role.roleId}
+                        className={`p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3 ${
+                          isSelected
+                            ? "border-[#2F5BFF] bg-[#2F5BFF]/[0.03]"
+                            : "border-[#E9E7E1] bg-[#FAFAFA] hover:bg-white"
+                        }`}
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-xs font-bold text-[#0B0C0E]">
+                                  {role.roleTitle}
+                                </span>
+                                {role.badge && (
+                                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white border border-[#E9E7E1] text-[#60646C]">
+                                    {role.badge}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[11px] text-[#737883] block mt-0.5">
+                                Dept: {role.department || role.roleTitle}
+                              </span>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => toggleRoleOpen(role.roleId)}
+                              className={`px-2.5 py-1 rounded-lg text-[10px] font-mono font-semibold transition-all flex items-center gap-1 shrink-0 ${
+                                role.isOpen
+                                  ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                  : "bg-rose-100 text-rose-800 hover:bg-rose-200"
+                              }`}
+                            >
+                              {role.isOpen ? <Unlock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
+                              <span>{role.isOpen ? "ON" : "OFF"}</span>
+                            </button>
+                          </div>
+
+                          {role.eligibleBranches && role.eligibleBranches.length > 0 && (
+                            <p className="text-[11px] text-[#4A4E57]">
+                              Eligible: <strong>{role.eligibleBranches.join(", ")}</strong>
+                            </p>
+                          )}
+
+                          <div>
+                            <label className="block text-[10px] font-mono uppercase text-[#737883] mb-1">
+                              Connected Destination Bin
+                            </label>
+                            <select
+                              value={effectiveBinId}
+                              onChange={(e) => handleUpdateRoleTargetBin(role.roleId, e.target.value)}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-[#E9E7E1] bg-white text-[11px] text-[#0B0C0E] focus:outline-none"
+                            >
+                              {binsList.map((b) => (
+                                <option key={b.id} value={b.id}>
+                                  {b.name} ({b.id})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
                         </div>
 
-                        {stepFields.length === 0 ? (
-                          <div className="p-4 text-center text-xs text-[#737883]">
-                            No custom questions added yet. Click &quot;+ Add Custom Question&quot; above to add questions for this step.
-                          </div>
-                        ) : (
-                          <div className="divide-y divide-[#E9E7E1]">
-                            {stepFields.map((field) => (
-                              <div
-                                key={field.id}
-                                className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAFAFA]/60 transition-colors"
-                              >
-                                <div className="space-y-0.5">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs font-semibold text-[#0B0C0E]">{field.label}</span>
-                                    {field.required && (
-                                      <span className="text-rose-500 font-bold" title="Required field">*</span>
-                                    )}
-                                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F0EFEB] text-[#737883]">
-                                      {field.id}
-                                    </span>
-                                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
-                                      {field.type}
-                                    </span>
-                                    {field.isCustom && (
-                                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
-                                        Custom
-                                      </span>
-                                    )}
-                                  </div>
-                                  {field.placeholder && (
-                                    <p className="text-[11px] text-[#737883]">Placeholder: {field.placeholder}</p>
-                                  )}
-                                </div>
+                        <div className="flex items-center justify-between pt-2 border-t border-[#E9E7E1]">
+                          <button
+                            type="button"
+                            onClick={() => setStudioRole(role.roleId)}
+                            className={`text-[11px] font-semibold ${
+                              isSelected ? "text-[#2F5BFF]" : "text-[#4A4E57] hover:text-[#0B0C0E]"
+                            }`}
+                          >
+                            {isSelected ? "Editing Form ↓" : "Edit Form Fields →"}
+                          </button>
 
-                                <div className="flex items-center gap-4 shrink-0">
-                                  {/* Enabled Toggle */}
-                                  <label className="flex items-center gap-2 cursor-pointer text-xs">
-                                    <input
-                                      type="checkbox"
-                                      checked={field.enabled}
-                                      onChange={() => toggleFieldEnabled(studioRole, field.id)}
-                                      className="rounded border-[#E9E7E1] text-[#2F5BFF] focus:ring-0"
-                                    />
-                                    <span className={field.enabled ? "text-[#0B0C0E] font-medium" : "text-[#737883]"}>
-                                      Visible in Form
-                                    </span>
-                                  </label>
-
-                                  {/* Required Toggle */}
-                                  <label className="flex items-center gap-2 cursor-pointer text-xs">
-                                    <input
-                                      type="checkbox"
-                                      checked={field.required}
-                                      onChange={() => toggleFieldRequired(studioRole, field.id)}
-                                      className="rounded border-[#E9E7E1] text-rose-600 focus:ring-0"
-                                    />
-                                    <span className={field.required ? "text-rose-600 font-semibold" : "text-[#737883]"}>
-                                      Mandatory (* Required to proceed)
-                                    </span>
-                                  </label>
-
-                                  {/* Delete Custom Field */}
-                                  {field.isCustom && (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteCustomField(studioRole, field.id)}
-                                      className="p-1 rounded text-red-500 hover:bg-red-50 transition-colors"
-                                      title="Delete custom question"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                          {role.isCustomRole && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCustomRole(role.roleId)}
+                              className="p-1 rounded text-red-500 hover:bg-red-50"
+                              title="Delete custom role"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
-              )}
-
-              {/* Bottom Save Action Button */}
-              <div className="pt-4 border-t border-[#E9E7E1] flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => handleSaveSettings()}
-                  disabled={formSettingsSaving}
-                  className="px-6 py-3 rounded-xl bg-[#0B0C0E] hover:bg-black text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2 disabled:opacity-50"
-                >
-                  {formSettingsSaving ? (
-                    <RefreshCw className="w-4 h-4 animate-spin text-[#2F5BFF]" />
-                  ) : (
-                    <Check className="w-4 h-4 text-emerald-400" />
-                  )}
-                  <span>{formSettingsSaving ? "Saving Configuration..." : "Save All Form Configuration"}</span>
-                </button>
               </div>
-            </div>
+            )}
+
+            {/* SECTION 2: ROLE APPLICATION FORMS & DYNAMIC FIELD STUDIO */}
+            {(() => {
+              const activeRole = getActiveRoleConfig(studioRole);
+              if (!formSettings || !activeRole) return null;
+              return (
+                <div className="p-6 rounded-3xl border border-[#E9E7E1] bg-white shadow-sm space-y-6">
+                  {/* Role Sub-Tabs & Role Open/Close Switch */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#E9E7E1]">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {(formSettings.roles || []).map((r) => (
+                        <button
+                          key={r.roleId}
+                          type="button"
+                          onClick={() => setStudioRole(r.roleId)}
+                          className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all ${
+                            studioRole === r.roleId
+                              ? "bg-[#2F5BFF] text-white shadow-sm"
+                              : "bg-[#FAFAFA] text-[#4A4E57] hover:bg-[#F0EFEB]"
+                          }`}
+                        >
+                          {r.roleTitle}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span className="text-xs text-[#737883]">
+                        Role Status: <strong>{activeRole.isOpen ? "OPEN" : "CLOSED"}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => toggleRoleOpen(activeRole.roleId)}
+                        className={`px-3.5 py-1.5 rounded-xl text-xs font-mono font-semibold transition-all flex items-center gap-1.5 ${
+                          activeRole.isOpen
+                            ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                            : "bg-rose-100 text-rose-800 hover:bg-rose-200"
+                        }`}
+                      >
+                        {activeRole.isOpen ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                        <span>{activeRole.isOpen ? "Turn Form OFF" : "Turn Form ON"}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Role Header Info */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 rounded-2xl border border-[#E9E7E1] bg-[#FAFAFA]">
+                    <div>
+                      <label className="block text-[10px] font-mono uppercase text-[#737883] mb-1">
+                        Role Headline
+                      </label>
+                      <input
+                        type="text"
+                        value={activeRole.headline}
+                        onChange={(e) => {
+                          setFormSettings(
+                            updateRoleInSettings(formSettings, activeRole.roleId, (r) => ({
+                              ...r,
+                              headline: e.target.value,
+                            }))
+                          );
+                        }}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#E9E7E1] bg-white text-xs font-medium text-[#0B0C0E]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-mono uppercase text-[#737883] mb-1">
+                        Message Shown When Application is Closed
+                      </label>
+                      <input
+                        type="text"
+                        value={activeRole.closedMessage}
+                        onChange={(e) => {
+                          setFormSettings(
+                            updateRoleInSettings(formSettings, activeRole.roleId, (r) => ({
+                              ...r,
+                              closedMessage: e.target.value,
+                            }))
+                          );
+                        }}
+                        className="w-full px-3 py-1.5 rounded-xl border border-[#E9E7E1] bg-white text-xs font-medium text-[#0B0C0E]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Field Configuration Header & Action */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="text-sm font-semibold text-[#0B0C0E]">Form Field Requirements &amp; Steps</h4>
+                      <p className="text-xs text-[#737883]">
+                        Toggle field visibility and mark requirements as mandatory so candidates cannot go to the next step without filling.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNewFieldStep(6);
+                        setCustomFieldModalOpen(true);
+                      }}
+                      className="px-3.5 py-1.5 rounded-xl border border-[#2F5BFF] bg-[#2F5BFF]/10 text-[#2F5BFF] hover:bg-[#2F5BFF] hover:text-white text-xs font-medium transition-all flex items-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ Add Custom Question</span>
+                    </button>
+                  </div>
+
+                  {/* Step-by-Step Fields Studio */}
+                  <div className="space-y-6">
+                    {[1, 2, 3, 4, 5, 6, 7].map((stepNumber) => {
+                      const stepFields = activeRole.fields.filter((f) => f.step === stepNumber);
+                      if (stepFields.length === 0 && stepNumber !== 6) return null;
+
+                      const stepLabels: Record<number, string> = {
+                        1: "Step 1: Personal & Identification Details",
+                        2: "Step 2: Academic Qualifications",
+                        3: "Step 3: Target Role & Position Track",
+                        4: "Step 4: Technical Skills & Profile Links",
+                        5: "Step 5: Relocation & In-person Presence",
+                        6: "Step 6: Custom Role Questions & Assessments",
+                        7: "Step 7: Curriculum Vitae / Resume Document",
+                      };
+
+                      return (
+                        <div key={stepNumber} className="border border-[#E9E7E1] rounded-2xl overflow-hidden bg-white">
+                          <div className="px-4 py-2.5 bg-[#FAFAFA] border-b border-[#E9E7E1] flex items-center justify-between">
+                            <span className="font-mono text-xs font-bold text-[#0B0C0E]">
+                              {stepLabels[stepNumber] || `Step ${stepNumber}`}
+                            </span>
+                            <span className="text-[11px] text-[#737883] font-mono">
+                              {stepFields.length} field{stepFields.length !== 1 ? "s" : ""}
+                            </span>
+                          </div>
+
+                          {stepFields.length === 0 ? (
+                            <div className="p-4 text-center text-xs text-[#737883]">
+                              No custom questions added yet. Click &quot;+ Add Custom Question&quot; above to add questions for this step.
+                            </div>
+                          ) : (
+                            <div className="divide-y divide-[#E9E7E1]">
+                              {stepFields.map((field) => (
+                                <div
+                                  key={field.id}
+                                  className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAFAFA]/60 transition-colors"
+                                >
+                                  <div className="space-y-0.5">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-xs font-semibold text-[#0B0C0E]">{field.label}</span>
+                                      {field.required && (
+                                        <span className="text-rose-500 font-bold" title="Required field">*</span>
+                                      )}
+                                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F0EFEB] text-[#737883]">
+                                        {field.id}
+                                      </span>
+                                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                                        {field.type}
+                                      </span>
+                                      {field.isCustom && (
+                                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                                          Custom
+                                        </span>
+                                      )}
+                                    </div>
+                                    {field.placeholder && (
+                                      <p className="text-[11px] text-[#737883]">Placeholder: {field.placeholder}</p>
+                                    )}
+                                  </div>
+
+                                  <div className="flex items-center gap-4 shrink-0">
+                                    <label className="flex items-center gap-2 cursor-pointer text-xs">
+                                      <input
+                                        type="checkbox"
+                                        checked={field.enabled}
+                                        onChange={() => toggleFieldEnabled(activeRole.roleId, field.id)}
+                                        className="rounded border-[#E9E7E1] text-[#2F5BFF] focus:ring-0"
+                                      />
+                                      <span className={field.enabled ? "text-[#0B0C0E] font-medium" : "text-[#737883]"}>
+                                        Visible in Form
+                                      </span>
+                                    </label>
+
+                                    <label className="flex items-center gap-2 cursor-pointer text-xs">
+                                      <input
+                                        type="checkbox"
+                                        checked={field.required}
+                                        onChange={() => toggleFieldRequired(activeRole.roleId, field.id)}
+                                        className="rounded border-[#E9E7E1] text-rose-600 focus:ring-0"
+                                      />
+                                      <span className={field.required ? "text-rose-600 font-semibold" : "text-[#737883]"}>
+                                        Mandatory (* Required to proceed)
+                                      </span>
+                                    </label>
+
+                                    {field.isCustom && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteCustomField(activeRole.roleId, field.id)}
+                                        className="p-1 rounded text-red-500 hover:bg-red-50 transition-colors"
+                                        title="Delete custom question"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Bottom Save Action Button */}
+                  <div className="pt-4 border-t border-[#E9E7E1] flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleSaveSettings()}
+                      disabled={formSettingsSaving}
+                      className="px-6 py-3 rounded-xl bg-[#0B0C0E] hover:bg-black text-white text-xs font-semibold shadow-sm transition-all flex items-center gap-2 disabled:opacity-50"
+                    >
+                      {formSettingsSaving ? (
+                        <RefreshCw className="w-4 h-4 animate-spin text-[#2F5BFF]" />
+                      ) : (
+                        <Check className="w-4 h-4 text-emerald-400" />
+                      )}
+                      <span>{formSettingsSaving ? "Saving Configuration..." : "Save All Form Configuration"}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
       </main>
@@ -2244,16 +2530,19 @@ export default function AdminPage() {
 
               <div>
                 <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
-                  Target Candidate Roles
+                  Connected Department / Career Path
                 </label>
                 <select
                   value={newBinRole}
-                  onChange={(e) => setNewBinRole(e.target.value as "all" | "btech" | "mba")}
+                  onChange={(e) => setNewBinRole(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs text-[#0B0C0E] focus:outline-none"
                 >
-                  <option value="all">All Roles (Both B.Tech &amp; MBA)</option>
-                  <option value="btech">B.Tech ML Only</option>
-                  <option value="mba">MBA Commercial Only</option>
+                  <option value="all">All Departments &amp; Career Paths</option>
+                  {(formSettings?.roles || []).map((r) => (
+                    <option key={r.roleId} value={r.roleId}>
+                      {r.department || r.roleTitle} Only
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -2493,6 +2782,150 @@ export default function AdminPage() {
                   className="px-5 py-2 rounded-xl bg-[#2F5BFF] hover:bg-[#2563EB] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
                 >
                   Add Field to Form
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* ADD NEW ROLE MODAL */}
+      {newRoleModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg bg-white rounded-3xl border border-[#E9E7E1] p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E9E7E1]">
+              <div className="flex items-center gap-2">
+                <Plus className="w-4 h-4 text-[#2F5BFF]" />
+                <h3 className="text-sm font-bold text-[#0B0C0E]">Add New Career Path / Role</h3>
+              </div>
+              <button onClick={() => setNewRoleModalOpen(false)} className="text-[#737883] hover:text-[#0B0C0E]">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateNewRole} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
+                    Role Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newRoleTitle}
+                    onChange={(e) => setNewRoleTitle(e.target.value)}
+                    placeholder="e.g. Saadhyam QA Engineer"
+                    className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs text-[#0B0C0E]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
+                    Department Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newRoleDepartment}
+                    onChange={(e) => setNewRoleDepartment(e.target.value)}
+                    placeholder="e.g. Saadhyam Development"
+                    className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs text-[#0B0C0E]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
+                    Badge Label
+                  </label>
+                  <input
+                    type="text"
+                    value={newRoleBadge}
+                    onChange={(e) => setNewRoleBadge(e.target.value)}
+                    placeholder="e.g. Developer, Sales, Hardware"
+                    className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs text-[#0B0C0E]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
+                    Destination Cohort Bin
+                  </label>
+                  <select
+                    value={newRoleTargetBinId}
+                    onChange={(e) => setNewRoleTargetBinId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs text-[#0B0C0E]"
+                  >
+                    {binsList.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name} ({b.id})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
+                  Eligible Branches (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={newRoleBranches}
+                  onChange={(e) => setNewRoleBranches(e.target.value)}
+                  placeholder="e.g. CSE, AI & DS, IT"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs text-[#0B0C0E]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
+                  Key Focus Skills (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={newRoleSkills}
+                  onChange={(e) => setNewRoleSkills(e.target.value)}
+                  placeholder="e.g. TypeScript, Next.js, Python"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs text-[#0B0C0E]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
+                  Role Headline
+                </label>
+                <input
+                  type="text"
+                  value={newRoleHeadline}
+                  onChange={(e) => setNewRoleHeadline(e.target.value)}
+                  placeholder="e.g. Build autonomous AI agent systems"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs text-[#0B0C0E]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
+                  Role Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={newRoleDescription}
+                  onChange={(e) => setNewRoleDescription(e.target.value)}
+                  placeholder="Brief summary shown on the Careers page..."
+                  className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs text-[#0B0C0E] resize-none"
+                />
+              </div>
+
+              <div className="pt-2 flex justify-end gap-2 border-t border-[#E9E7E1]">
+                <button
+                  type="button"
+                  onClick={() => setNewRoleModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-[#E9E7E1] text-xs font-medium text-[#737883] hover:text-[#0B0C0E]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!newRoleTitle.trim()}
+                  className="px-5 py-2 rounded-xl bg-[#2F5BFF] hover:bg-[#2563EB] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
+                >
+                  Create &amp; Enable Role
                 </button>
               </div>
             </form>

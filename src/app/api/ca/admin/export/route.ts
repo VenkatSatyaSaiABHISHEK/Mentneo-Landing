@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
       apps = apps.filter((a) => (a.cohort_id || "bin-1") === bin);
     }
 
-    if (type && ["btech", "mba", "internship"].includes(type)) {
+    if (type && type !== "all") {
       apps = apps.filter((a) => a.applicant_type === type);
     }
 
