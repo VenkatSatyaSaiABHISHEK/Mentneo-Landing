@@ -74,10 +74,10 @@ export const DEFAULT_BTECH_FIELDS: FormFieldConfig[] = [
   { id: "collegeRollNumber", label: "College Roll / Registration Number", type: "text", placeholder: "e.g. 21B01A0501", step: 1, enabled: true, required: true },
   
   // Step 2: Academics
-  { id: "collegeName", label: "College / University Name", type: "text", placeholder: "e.g. KIET Group of Institutions", step: 2, enabled: true, required: true },
+  { id: "collegeName", label: "College / University Name", type: "text", placeholder: "Enter your college name", step: 2, enabled: true, required: true },
   { id: "branch", label: "Engineering Branch / Specialization", type: "text", placeholder: "e.g. Computer Science (AI & ML)", step: 2, enabled: true, required: true },
   { id: "currentCgpa", label: "Current CGPA (or Percentage)", type: "text", placeholder: "e.g. 8.85 / 10", step: 2, enabled: true, required: true },
-  { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2024", "2025", "2026", "2027", "2028"] },
+  { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2025", "2026", "2027"] },
   
   // Step 3: Position Track
   { id: "positions", label: "Target Position Track", type: "select", step: 3, enabled: true, required: true, options: ["Machine Learning Engineer"] },
@@ -105,7 +105,7 @@ export const DEFAULT_MBA_FIELDS: FormFieldConfig[] = [
   // Step 2: Academics
   { id: "mbaSpecialization", label: "MBA Specialization", type: "select", step: 2, enabled: true, required: true, options: ["Marketing", "Finance", "Human Resources (HR)", "Business Analytics", "Operations", "General Management", "Other"] },
   { id: "currentCgpa", label: "Current CGPA (or Percentage)", type: "text", placeholder: "e.g. 8.5 / 10", step: 2, enabled: true, required: true },
-  { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2024", "2025", "2026", "2027", "2028"] },
+  { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2025", "2026", "2027"] },
   
   // Step 3: Position Track
   { id: "positions", label: "Target Position Track", type: "select", step: 3, enabled: true, required: true, options: ["Management & Business Operations"] },
@@ -132,7 +132,7 @@ export function createDefaultFieldsForRole(
     { id: "mobile", label: "Mobile Number", type: "tel", placeholder: "e.g. +91 98765 43210", step: 1, enabled: true, required: true },
     { id: "collegeRollNumber", label: "College Roll / Registration Number", type: "text", placeholder: "e.g. 21B01A0501", step: 1, enabled: true, required: true },
 
-    { id: "collegeName", label: "College / University Name", type: "text", placeholder: "e.g. KIET Group of Institutions", step: 2, enabled: true, required: true },
+    { id: "collegeName", label: "College / University Name", type: "text", placeholder: "Enter your college name", step: 2, enabled: true, required: true },
     {
       id: "branch",
       label: "Branch / Specialization",
@@ -144,7 +144,7 @@ export function createDefaultFieldsForRole(
       options: eligibleBranches.length > 0 ? eligibleBranches : undefined,
     },
     { id: "currentCgpa", label: "Current CGPA (or Percentage)", type: "text", placeholder: "e.g. 8.50 / 10", step: 2, enabled: true, required: true },
-    { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2024", "2025", "2026", "2027", "2028"] },
+    { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2025", "2026", "2027"] },
 
     { id: "positions", label: "Target Position Track", type: "select", step: 3, enabled: true, required: true, options: [roleTitle] },
 
@@ -319,8 +319,26 @@ export function normalizeCareerFormSettings(raw: Partial<CareerFormSettings> | n
     }
   }
 
-  const syncedBtech = roles.find((r) => r.roleId === "btech") || btech;
-  const syncedMba = roles.find((r) => r.roleId === "mba") || mba;
+  // Migrate legacy KIET placeholder & 2024-2028 default graduation year options
+  const cleanRoles = roles.map((r) => ({
+    ...r,
+    fields: (r.fields || []).map((f) => {
+      if (f.id === "collegeName" && f.placeholder === "e.g. KIET Group of Institutions") {
+        return { ...f, placeholder: "Enter your college name" };
+      }
+      if (
+        f.id === "graduationYear" &&
+        Array.isArray(f.options) &&
+        f.options.join(",") === "2024,2025,2026,2027,2028"
+      ) {
+        return { ...f, options: ["2025", "2026", "2027"] };
+      }
+      return f;
+    }),
+  }));
+
+  const syncedBtech = cleanRoles.find((r) => r.roleId === "btech") || btech;
+  const syncedMba = cleanRoles.find((r) => r.roleId === "mba") || mba;
 
   return {
     globalOpen: raw.globalOpen !== undefined ? Boolean(raw.globalOpen) : true,
@@ -328,7 +346,7 @@ export function normalizeCareerFormSettings(raw: Partial<CareerFormSettings> | n
     bins: Array.isArray(raw.bins) && raw.bins.length > 0 ? raw.bins : DEFAULT_BINS,
     btech: syncedBtech,
     mba: syncedMba,
-    roles,
+    roles: cleanRoles,
     updatedAt: raw.updatedAt || new Date().toISOString(),
   };
 }

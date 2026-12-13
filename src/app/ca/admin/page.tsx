@@ -567,7 +567,7 @@ export default function AdminPage() {
         { id: "email", label: "Email Address", type: "email", placeholder: "e.g. john@university.edu", step: 1, enabled: true, required: true },
         { id: "mobile", label: "Mobile Number", type: "tel", placeholder: "e.g. +91 98765 43210", step: 1, enabled: true, required: true },
         { id: "collegeRollNumber", label: "College Roll / Registration Number", type: "text", placeholder: "e.g. 21B01A0501", step: 1, enabled: true, required: true },
-        { id: "collegeName", label: "College / University Name", type: "text", placeholder: "e.g. KIET Group of Institutions", step: 2, enabled: true, required: true },
+        { id: "collegeName", label: "College / University Name", type: "text", placeholder: "Enter your college name", step: 2, enabled: true, required: true },
         {
           id: "branch",
           label: "Branch / Specialization",
@@ -578,7 +578,7 @@ export default function AdminPage() {
           options: branches.length > 0 ? branches : undefined,
         },
         { id: "currentCgpa", label: "Current CGPA (or Percentage)", type: "text", placeholder: "e.g. 8.50 / 10", step: 2, enabled: true, required: true },
-        { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2024", "2025", "2026", "2027", "2028"] },
+        { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2025", "2026", "2027"] },
         { id: "positions", label: "Target Position Track", type: "select", step: 3, enabled: true, required: true, options: [newRoleTitle.trim()] },
         { id: "technicalSkills", label: "Core Skills & Domain Experience", type: "textarea", placeholder: "Describe your relevant skills and projects.", step: 4, enabled: true, required: true },
         { id: "githubUrl", label: "GitHub / Portfolio URL", type: "url", placeholder: "https://github.com/yourhandle", step: 4, enabled: true, required: false },
@@ -2163,6 +2163,33 @@ export default function AdminPage() {
                                     </div>
                                     {field.placeholder && (
                                       <p className="text-[11px] text-[#737883]">Placeholder: {field.placeholder}</p>
+                                    )}
+                                    {field.type === "select" && (
+                                      <div className="pt-1 flex items-center gap-2">
+                                        <span className="text-[10px] font-mono text-[#737883] shrink-0">
+                                          Options:
+                                        </span>
+                                        <input
+                                          type="text"
+                                          value={(field.options || []).join(", ")}
+                                          onChange={(e) => {
+                                            const opts = e.target.value
+                                              .split(",")
+                                              .map((s) => s.trim())
+                                              .filter(Boolean);
+                                            setFormSettings(
+                                              updateRoleInSettings(formSettings, activeRole.roleId, (r) => ({
+                                                ...r,
+                                                fields: r.fields.map((f) =>
+                                                  f.id === field.id ? { ...f, options: opts } : f
+                                                ),
+                                              }))
+                                            );
+                                          }}
+                                          placeholder="Comma-separated options"
+                                          className="w-full max-w-sm px-2 py-1 rounded-lg border border-[#E9E7E1] bg-white text-[11px] text-[#0B0C0E]"
+                                        />
+                                      </div>
                                     )}
                                   </div>
 

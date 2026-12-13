@@ -264,10 +264,9 @@ export default function InternshipApplyPage() {
                       onChange={(e) => setFormData({ ...formData, graduationYear: e.target.value })}
                       className="w-full px-4 py-3 rounded-xl border border-[#E9E7E1] bg-white text-sm text-[#0B0C0E] focus:outline-none focus:border-[#0B0C0E] font-mono text-xs"
                     >
+                      <option value="2025">2025</option>
                       <option value="2026">2026</option>
                       <option value="2027">2027</option>
-                      <option value="2028">2028</option>
-                      <option value="2025">2025</option>
                     </select>
                   </div>
                 </div>

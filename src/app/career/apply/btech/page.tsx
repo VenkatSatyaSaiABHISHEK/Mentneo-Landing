@@ -1015,7 +1015,7 @@ export default function BTechApplyDynamicPage() {
                         type="text"
                         value={formData.collegeName}
                         onChange={(e) => updateField("collegeName", e.target.value)}
-                        placeholder={getFieldConfig("collegeName")?.placeholder || "e.g. KIET Group of Institutions"}
+                        placeholder={getFieldConfig("collegeName")?.placeholder || "Enter your college name"}
                         className={`w-full px-4 py-2.5 rounded-xl border text-xs text-[#0B0C0E] bg-[#FAFAFA] focus:outline-none focus:bg-white transition-all ${
                           errors.collegeName ? "border-rose-400 bg-rose-50/20" : "border-[#E9E7E1] focus:border-[#0B0C0E]"
                         }`}
@@ -1070,7 +1070,7 @@ export default function BTechApplyDynamicPage() {
                         onChange={(e) => updateField("graduationYear", e.target.value)}
                         className="w-full px-4 py-2.5 rounded-xl border border-[#E9E7E1] text-xs text-[#0B0C0E] bg-[#FAFAFA] focus:outline-none focus:bg-white transition-all"
                       >
-                        {(getFieldConfig("graduationYear")?.options || ["2024", "2025", "2026", "2027", "2028"]).map((yr) => (
+                        {(getFieldConfig("graduationYear")?.options || ["2025", "2026", "2027"]).map((yr) => (
                           <option key={yr} value={yr}>
                             {yr} Batch
                           </option>
