@@ -175,7 +175,7 @@ export const DEFAULT_FOUR_CAREER_ROLES: RoleFormSettings[] = [
     location: "Hyderabad",
     headline: "Developer · Saadhyam AI Workforce Platform",
     description: "Build core platform engineering, autonomous agent workflows, and real-time voice/text systems for Saadhyam.",
-    targetBinId: "bin-1",
+    targetBinId: "",
     closedMessage: "Applications for Saadhyam Development are currently closed.",
     fields: createDefaultFieldsForRole("Saadhyam Development", ["CSE", "AI & DS", "IT"]),
   },
@@ -195,7 +195,7 @@ export const DEFAULT_FOUR_CAREER_ROLES: RoleFormSettings[] = [
     location: "Hyderabad",
     headline: "Sales · Enterprise AI Solutions & Partnerships",
     description: "Drive enterprise adoption, technical product demonstrations, and strategic B2B partnerships for Saadhyam AI Humans.",
-    targetBinId: "bin-1",
+    targetBinId: "",
     closedMessage: "Applications for Saadhyam Sales are currently closed.",
     fields: createDefaultFieldsForRole("Saadhyam Sales", ["CSE", "ECE", "EEE"]),
   },
@@ -215,7 +215,7 @@ export const DEFAULT_FOUR_CAREER_ROLES: RoleFormSettings[] = [
     location: "Hyderabad",
     headline: "Hardware · GAHANA Silicon & Smart Devices",
     description: "Architect next-generation hardware boards, sensor interfaces, and edge compute modules for GAHANA hardware systems.",
-    targetBinId: "bin-1",
+    targetBinId: "",
     closedMessage: "Applications for GAHANA Hardware are currently closed.",
     fields: createDefaultFieldsForRole("GAHANA Hardware", ["ECE", "EEE"]),
   },
@@ -235,7 +235,7 @@ export const DEFAULT_FOUR_CAREER_ROLES: RoleFormSettings[] = [
     location: "Hyderabad",
     headline: "Software Developer · GAHANA IoT & Firmware",
     description: "Develop low-latency firmware, device telemetry pipelines, and edge-to-cloud IoT software for GAHANA connected hardware.",
-    targetBinId: "bin-1",
+    targetBinId: "",
     closedMessage: "Applications for GAHANA IoT Software are currently closed.",
     fields: createDefaultFieldsForRole("GAHANA IoT Software", ["CSE", "ECE", "EEE"]),
   },
@@ -322,6 +322,7 @@ export function normalizeCareerFormSettings(raw: Partial<CareerFormSettings> | n
   // Migrate legacy KIET placeholder & 2024-2028 default graduation year options
   const cleanRoles = roles.map((r) => ({
     ...r,
+    targetBinId: r.targetBinId || raw.activeBinId || DEFAULT_FORM_SETTINGS.activeBinId,
     fields: (r.fields || []).map((f) => {
       if (f.id === "collegeName" && f.placeholder === "e.g. KIET Group of Institutions") {
         return { ...f, placeholder: "Enter your college name" };

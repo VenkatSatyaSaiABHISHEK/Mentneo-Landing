@@ -114,6 +114,7 @@ export async function PATCH(req: NextRequest) {
       activeBinId: binId,
       btech: { ...settings.btech, targetBinId: binId },
       mba: { ...settings.mba, targetBinId: binId },
+      roles: (settings.roles || []).map((r) => ({ ...r, targetBinId: binId })),
     };
 
     await saveCareerFormSettings(updatedSettings);

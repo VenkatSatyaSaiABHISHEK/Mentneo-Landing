@@ -471,6 +471,44 @@ export default function DynamicRoleApplyPage() {
                       );
                     }
 
+                    if (
+                      field.type === "select" &&
+                      field.options &&
+                      field.options.length === 2 &&
+                      field.options.includes("Yes") &&
+                      field.options.includes("No")
+                    ) {
+                      return (
+                        <div key={field.id} className="space-y-2.5">
+                          <label className="block text-xs font-semibold text-black">
+                            {field.label} {field.required && <span className="text-rose-500">*</span>}
+                          </label>
+                          <div className="grid grid-cols-2 gap-3">
+                            {field.options.map((opt) => {
+                              const selected = values[field.id] === opt;
+                              return (
+                                <button
+                                  key={opt}
+                                  type="button"
+                                  onClick={() => setFieldValue(field.id, opt)}
+                                  className={`py-3 px-4 rounded-xl border text-sm font-medium transition-all flex items-center justify-center gap-2 ${
+                                    selected
+                                      ? "bg-black text-white border-black shadow-sm"
+                                      : "bg-white text-black border-[#E5E5E5] hover:border-black/40"
+                                  }`}
+                                >
+                                  <span>{opt}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {errors[field.id] && (
+                            <p className="text-xs text-rose-600">{errors[field.id]}</p>
+                          )}
+                        </div>
+                      );
+                    }
+
                     if (field.type === "select" && field.options && field.options.length > 0) {
                       return (
                         <div key={field.id} className="space-y-1.5">

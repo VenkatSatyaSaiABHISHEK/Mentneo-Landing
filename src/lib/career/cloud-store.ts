@@ -327,7 +327,7 @@ export async function getAllStoredApplications(): Promise<StoredApplication[]> {
 
   const list = Array.from(map.values());
   for (const a of list) {
-    if (!a.cohort_id || a.cohort_id === "bin-2") {
+    if (!a.cohort_id) {
       a.cohort_id = "bin-1";
       a.cohort_name = "KIET Group of Institutions (Nov 2026 Archive)";
     }
