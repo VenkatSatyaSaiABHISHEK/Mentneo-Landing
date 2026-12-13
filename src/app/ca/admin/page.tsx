@@ -96,6 +96,16 @@ export default function AdminPage() {
   const [settingsFeedback, setSettingsFeedback] = useState<string>("");
   const [studioRole, setStudioRole] = useState<string>("saadhyam-development");
 
+  // Confirmation Modal for ON/OFF & Bin Changes
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    tone: "danger" | "success" | "primary";
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
   // New Role Modal
   const [newRoleModalOpen, setNewRoleModalOpen] = useState(false);
   const [newRoleTitle, setNewRoleTitle] = useState("");
@@ -283,9 +293,9 @@ export default function AdminPage() {
     loadApplications(undefined, binId);
   };
 
-  const handleSaveSettings = async (customConfig?: CareerFormSettings) => {
+  const handleSaveSettings = async (customConfig?: CareerFormSettings): Promise<boolean> => {
     const toSave = customConfig || formSettings;
-    if (!toSave) return;
+    if (!toSave) return false;
     setFormSettingsSaving(true);
     setSettingsFeedback("");
     try {
@@ -301,13 +311,16 @@ export default function AdminPage() {
           setFormSettings(conf);
           if (Array.isArray(conf.bins)) setBinsList(conf.bins);
         }
+        await loadFormConfig();
         setSettingsFeedback("Settings and dynamic form configuration saved successfully.");
         setTimeout(() => setSettingsFeedback(""), 4000);
+        return true;
       } else {
         throw new Error(json.error || "Failed to update settings");
       }
     } catch (err: unknown) {
       setSettingsFeedback(`Error: ${(err as Error).message}`);
+      return false;
     } finally {
       setFormSettingsSaving(false);
     }
@@ -445,34 +458,66 @@ export default function AdminPage() {
     };
   };
 
-  const toggleGlobalOpen = async () => {
+  const toggleGlobalOpen = () => {
     if (!formSettings) return;
-    const updated: CareerFormSettings = {
-      ...formSettings,
-      globalOpen: !formSettings.globalOpen,
-    };
-    setFormSettings(updated);
-    await handleSaveSettings(updated);
+    const nextOpen = !formSettings.globalOpen;
+    setConfirmAction({
+      title: nextOpen ? "Turn Career Portal ON?" : "Turn Career Portal OFF?",
+      message: nextOpen
+        ? "All enabled career roles will become visible and open for candidate applications on /career."
+        : "This will immediately pause ALL career applications across the entire /career portal until turned back ON.",
+      confirmLabel: nextOpen ? "Confirm Turn ON" : "Confirm Turn OFF",
+      tone: nextOpen ? "success" : "danger",
+      onConfirm: async () => {
+        const updated: CareerFormSettings = {
+          ...formSettings,
+          globalOpen: nextOpen,
+        };
+        await handleSaveSettings(updated);
+      },
+    });
   };
 
-  const toggleRoleOpen = async (roleId: string) => {
+  const toggleRoleOpen = (roleId: string) => {
     if (!formSettings) return;
-    const updated = updateRoleInSettings(formSettings, roleId, (r) => ({
-      ...r,
-      isOpen: !r.isOpen,
-    }));
-    setFormSettings(updated);
-    await handleSaveSettings(updated);
+    const target = getActiveRoleConfig(roleId);
+    if (!target) return;
+    const nextOpen = !target.isOpen;
+    setConfirmAction({
+      title: nextOpen ? `Turn "${target.roleTitle}" ON?` : `Turn "${target.roleTitle}" OFF?`,
+      message: nextOpen
+        ? `"${target.roleTitle}" will be published and visible on /career so B.Tech candidates can apply.`
+        : `"${target.roleTitle}" will be hidden from /career and new applications will be blocked.`,
+      confirmLabel: nextOpen ? "Confirm Turn ON" : "Confirm Turn OFF",
+      tone: nextOpen ? "success" : "danger",
+      onConfirm: async () => {
+        const updated = updateRoleInSettings(formSettings, roleId, (r) => ({
+          ...r,
+          isOpen: nextOpen,
+        }));
+        await handleSaveSettings(updated);
+      },
+    });
   };
 
-  const handleUpdateRoleTargetBin = async (roleId: string, targetBinId: string) => {
+  const handleUpdateRoleTargetBin = (roleId: string, targetBinId: string) => {
     if (!formSettings) return;
-    const updated = updateRoleInSettings(formSettings, roleId, (r) => ({
-      ...r,
-      targetBinId,
-    }));
-    setFormSettings(updated);
-    await handleSaveSettings(updated);
+    const target = getActiveRoleConfig(roleId);
+    const binObj = binsList.find((b) => b.id === targetBinId);
+    if (!target || !binObj) return;
+    setConfirmAction({
+      title: `Change Destination Bin for "${target.roleTitle}"?`,
+      message: `All new applications submitted for "${target.roleTitle}" will be stored inside "${binObj.name}" (${binObj.id}).`,
+      confirmLabel: "Confirm Bin Change",
+      tone: "primary",
+      onConfirm: async () => {
+        const updated = updateRoleInSettings(formSettings, roleId, (r) => ({
+          ...r,
+          targetBinId,
+        }));
+        await handleSaveSettings(updated);
+      },
+    });
   };
 
   const handleCreateNewRole = async (e: React.FormEvent) => {
@@ -2929,6 +2974,60 @@ export default function AdminPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* CONFIRMATION MODAL FOR ON/OFF & BIN CHANGES */}
+      {confirmAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md bg-white rounded-3xl border border-[#E9E7E1] p-6 shadow-2xl space-y-5 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E9E7E1]">
+              <h3 className="text-sm font-bold text-[#0B0C0E]">{confirmAction.title}</h3>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setConfirmAction(null)}
+                className="text-[#737883] hover:text-[#0B0C0E]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-[#4A4E57] leading-relaxed">{confirmAction.message}</p>
+
+            <div className="pt-2 flex justify-end gap-2 border-t border-[#E9E7E1]">
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setConfirmAction(null)}
+                className="px-4 py-2 rounded-xl border border-[#E9E7E1] text-xs font-medium text-[#737883] hover:text-[#0B0C0E] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={async () => {
+                  setConfirmBusy(true);
+                  try {
+                    await confirmAction.onConfirm();
+                    setConfirmAction(null);
+                  } finally {
+                    setConfirmBusy(false);
+                  }
+                }}
+                className={`px-5 py-2 rounded-xl text-white text-xs font-semibold shadow-xs transition-colors flex items-center gap-1.5 disabled:opacity-50 ${
+                  confirmAction.tone === "danger"
+                    ? "bg-rose-600 hover:bg-rose-700"
+                    : confirmAction.tone === "success"
+                    ? "bg-emerald-600 hover:bg-emerald-700"
+                    : "bg-[#2F5BFF] hover:bg-[#2563EB]"
+                }`}
+              >
+                {confirmBusy && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
+                <span>{confirmBusy ? "Saving..." : confirmAction.confirmLabel}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

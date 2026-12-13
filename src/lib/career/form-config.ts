@@ -333,10 +333,10 @@ export function normalizeCareerFormSettings(raw: Partial<CareerFormSettings> | n
   };
 }
 
-// In-memory cache
+// In-memory cache disabled (TTL = 0) so page refreshes always read authoritative R2 / disk state
 let cachedSettings: CareerFormSettings | null = null;
 let lastCacheTime = 0;
-const CACHE_TTL_MS = 5000; // 5 seconds
+const CACHE_TTL_MS = 0;
 
 function getR2Config() {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID || "ed3a5cbf8b0f0c0a98daaca79840d0f9";
