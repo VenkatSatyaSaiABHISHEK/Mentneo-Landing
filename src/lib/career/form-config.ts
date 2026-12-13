@@ -164,12 +164,12 @@ export const DEFAULT_FOUR_CAREER_ROLES: RoleFormSettings[] = [
     roleId: "saadhyam-development",
     roleTitle: "Saadhyam Development",
     department: "Saadhyam Development",
-    badge: "Developer",
-    categoryTag: "Saadhyam Platform",
+    badge: "B.Tech",
+    categoryTag: "Developer",
     eligibleBranches: ["CSE", "AI & DS", "IT"],
     skills: ["TypeScript", "Next.js", "Python", "AI Agents", "LLMs", "REST & WebSockets", "Distributed Systems"],
     requirements: [
-      "Eligible Branches: CSE, AI & DS, IT",
+      "B.Tech / B.E Students Only",
       "Full-time in-person role at Mentneo Labs, Hyderabad",
     ],
     location: "Hyderabad",
@@ -184,12 +184,12 @@ export const DEFAULT_FOUR_CAREER_ROLES: RoleFormSettings[] = [
     roleId: "saadhyam-sales",
     roleTitle: "Saadhyam Sales",
     department: "Saadhyam Sales",
-    badge: "Sales",
-    categoryTag: "Enterprise Growth",
+    badge: "B.Tech",
+    categoryTag: "Sales",
     eligibleBranches: ["CSE", "ECE", "EEE"],
     skills: ["Enterprise Sales", "Solution Consulting", "B2B Outreach", "Client Demos", "CRM Pipeline", "GTM Strategy"],
     requirements: [
-      "Eligible Branches: CSE, ECE, EEE",
+      "B.Tech / B.E Students Only",
       "Full-time in-person role at Mentneo Labs, Hyderabad",
     ],
     location: "Hyderabad",
@@ -204,12 +204,12 @@ export const DEFAULT_FOUR_CAREER_ROLES: RoleFormSettings[] = [
     roleId: "gahana-hardware",
     roleTitle: "GAHANA Hardware",
     department: "GAHANA Hardware",
-    badge: "Hardware",
-    categoryTag: "Silicon & Embedded",
+    badge: "B.Tech",
+    categoryTag: "Hardware",
     eligibleBranches: ["ECE", "EEE"],
     skills: ["VLSI", "PCB Design", "FPGA / RTL", "Embedded Hardware", "Signal Integrity", "Power Electronics"],
     requirements: [
-      "Eligible Branches: ECE, EEE",
+      "B.Tech / B.E Students Only",
       "Full-time in-person role at Mentneo Labs, Hyderabad",
     ],
     location: "Hyderabad",
@@ -224,12 +224,12 @@ export const DEFAULT_FOUR_CAREER_ROLES: RoleFormSettings[] = [
     roleId: "gahana-iot-software",
     roleTitle: "GAHANA IoT Software",
     department: "GAHANA IoT Software",
-    badge: "Software Developer",
-    categoryTag: "IoT & Firmware",
+    badge: "B.Tech",
+    categoryTag: "Software Developer",
     eligibleBranches: ["CSE", "ECE", "EEE"],
     skills: ["Embedded C/C++", "RTOS", "MQTT / BLE", "Edge Telemetry", "Linux Kernel", "Cloud IoT APIs"],
     requirements: [
-      "Eligible Branches: CSE, ECE, EEE",
+      "B.Tech / B.E Students Only",
       "Full-time in-person role at Mentneo Labs, Hyderabad",
     ],
     location: "Hyderabad",
@@ -242,7 +242,7 @@ export const DEFAULT_FOUR_CAREER_ROLES: RoleFormSettings[] = [
 ];
 
 const DEFAULT_BTECH_ROLE: RoleFormSettings = {
-  isOpen: true,
+  isOpen: false,
   roleId: "btech",
   roleTitle: "Machine Learning Engineer",
   department: "B.Tech ML Engineering",
@@ -263,7 +263,7 @@ const DEFAULT_BTECH_ROLE: RoleFormSettings = {
 };
 
 const DEFAULT_MBA_ROLE: RoleFormSettings = {
-  isOpen: true,
+  isOpen: false,
   roleId: "mba",
   roleTitle: "Management & Business Operations",
   department: "MBA Commercial",
