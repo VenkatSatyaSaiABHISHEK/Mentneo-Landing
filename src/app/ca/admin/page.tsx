@@ -579,7 +579,7 @@ export default function AdminPage() {
         },
         { id: "currentCgpa", label: "Current CGPA (or Percentage)", type: "text", placeholder: "e.g. 8.50 / 10", step: 2, enabled: true, required: true },
         { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2025", "2026", "2027"] },
-        { id: "positions", label: "Target Position Track", type: "select", step: 3, enabled: true, required: true, options: [newRoleTitle.trim()] },
+        { id: "positions", label: "Target Position Track", type: "select", step: 3, enabled: false, required: false, options: [newRoleTitle.trim()] },
         { id: "technicalSkills", label: "Core Skills & Domain Experience", type: "textarea", placeholder: "Describe your relevant skills and projects.", step: 4, enabled: true, required: true },
         { id: "githubUrl", label: "GitHub / Portfolio URL", type: "url", placeholder: "https://github.com/yourhandle", step: 4, enabled: true, required: false },
         { id: "linkedinUrl", label: "LinkedIn Profile URL", type: "url", placeholder: "https://linkedin.com/in/yourprofile", step: 4, enabled: true, required: false },

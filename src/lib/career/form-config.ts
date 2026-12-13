@@ -146,7 +146,7 @@ export function createDefaultFieldsForRole(
     { id: "currentCgpa", label: "Current CGPA (or Percentage)", type: "text", placeholder: "e.g. 8.50 / 10", step: 2, enabled: true, required: true },
     { id: "graduationYear", label: "Graduation Year", type: "select", step: 2, enabled: true, required: true, options: ["2025", "2026", "2027"] },
 
-    { id: "positions", label: "Target Position Track", type: "select", step: 3, enabled: true, required: true, options: [roleTitle] },
+    { id: "positions", label: "Target Position Track", type: "select", step: 3, enabled: false, required: false, options: [roleTitle] },
 
     { id: "technicalSkills", label: "Core Skills & Domain Experience", type: "textarea", placeholder: "Describe your relevant technical or domain skills, projects, and tools.", step: 4, enabled: true, required: true },
     { id: "githubUrl", label: "GitHub / Portfolio URL", type: "url", placeholder: "https://github.com/yourhandle", step: 4, enabled: true, required: false },
@@ -332,6 +332,14 @@ export function normalizeCareerFormSettings(raw: Partial<CareerFormSettings> | n
         f.options.join(",") === "2024,2025,2026,2027,2028"
       ) {
         return { ...f, options: ["2025", "2026", "2027"] };
+      }
+      if (
+        f.id === "positions" &&
+        r.roleId !== "btech" &&
+        r.roleId !== "mba" &&
+        (!f.options || f.options.length <= 1)
+      ) {
+        return { ...f, enabled: false, required: false };
       }
       return f;
     }),
