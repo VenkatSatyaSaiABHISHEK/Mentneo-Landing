@@ -95,6 +95,7 @@ CREATE TABLE IF NOT EXISTS public.offer_confirmations (
   email TEXT NOT NULL,
   phone TEXT NOT NULL,
   role_title TEXT,
+  accommodation_required TEXT NOT NULL DEFAULT 'No',
   accepted BOOLEAN NOT NULL DEFAULT true,
   confirmed_at TIMESTAMPTZ DEFAULT NOW()
 );

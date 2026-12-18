@@ -27,6 +27,7 @@ function ConfirmationFormContent() {
   const [phone, setPhone] = useState("");
   const [applicationReference, setApplicationReference] = useState("");
   const [roleTitle, setRoleTitle] = useState("");
+  const [accommodationRequired, setAccommodationRequired] = useState<"Yes" | "No">("No");
   const [accepted, setAccepted] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -37,6 +38,7 @@ function ConfirmationFormContent() {
     email: string;
     phone: string;
     role_title?: string | null;
+    accommodation_required?: "Yes" | "No";
     confirmed_at: string;
     alreadyConfirmed?: boolean;
   } | null>(null);
@@ -87,6 +89,7 @@ function ConfirmationFormContent() {
           phone: phone.trim(),
           applicationReference: applicationReference.trim() || null,
           roleTitle: roleTitle.trim() || null,
+          accommodationRequired,
           accepted,
         }),
       });
@@ -161,6 +164,10 @@ function ConfirmationFormContent() {
                   <span className="font-medium text-black">{result.role_title}</span>
                 </div>
               )}
+              <div>
+                <span className="text-[#777777] block">Accommodation Required</span>
+                <span className="font-medium text-black">{result.accommodation_required || "No"}</span>
+              </div>
             </div>
           </div>
 
@@ -283,6 +290,32 @@ function ConfirmationFormContent() {
                   placeholder="e.g. MNT-2026-SD-XXXXX"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E5E5] bg-white text-sm font-mono text-black focus:outline-none focus:border-black"
                 />
+              </div>
+            </div>
+
+            {/* Accommodation Option */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-black block">
+                Do you need accommodation support in Hyderabad? <span className="text-rose-500">*</span>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                {(["Yes", "No"] as const).map((opt) => {
+                  const selected = accommodationRequired === opt;
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setAccommodationRequired(opt)}
+                      className={`py-2.5 px-4 rounded-xl border text-xs font-semibold transition-all ${
+                        selected
+                          ? "bg-black text-white border-black shadow-xs"
+                          : "bg-white text-black border-[#E5E5E5] hover:border-black/40"
+                      }`}
+                    >
+                      {opt === "Yes" ? "Yes, I need accommodation" : "No, I have accommodation"}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

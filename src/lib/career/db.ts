@@ -147,6 +147,7 @@ CREATE TABLE IF NOT EXISTS offer_confirmations (
   email TEXT NOT NULL,
   phone TEXT NOT NULL,
   role_title TEXT,
+  accommodation_required TEXT NOT NULL DEFAULT 'No',
   accepted INTEGER NOT NULL DEFAULT 1,
   confirmed_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -206,6 +207,7 @@ function getLocalDb(): LocalSqliteDb {
   try { db.exec("ALTER TABLE applications ADD COLUMN cohort_id TEXT"); } catch {}
   try { db.exec("ALTER TABLE applications ADD COLUMN cohort_name TEXT"); } catch {}
   try { db.exec("ALTER TABLE applications ADD COLUMN custom_fields TEXT"); } catch {}
+  try { db.exec("ALTER TABLE offer_confirmations ADD COLUMN accommodation_required TEXT DEFAULT 'No'"); } catch {}
 
   // Ensure positions contains only the TWO official openings: BTech ML & MBA
   db.exec("DELETE FROM positions WHERE id NOT IN ('btech-ml', 'mba-role')");

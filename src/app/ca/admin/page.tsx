@@ -85,7 +85,7 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState("");
 
   // Dashboard states
-  const [activeTab, setActiveTab] = useState<"overview" | "applicants" | "analytics" | "export" | "form_studio" | "confirmations">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "applicants" | "analytics" | "export" | "form_studio" | "confirmations" | "offer_letters">("overview");
 
   // Offer Confirmations states
   const [confirmations, setConfirmations] = useState<
@@ -97,12 +97,32 @@ export default function AdminPage() {
       email: string;
       phone: string;
       role_title: string | null;
+      accommodation_required?: "Yes" | "No";
       accepted: boolean;
       confirmed_at: string;
     }>
   >([]);
   const [confirmationsLoading, setConfirmationsLoading] = useState(false);
   const [copiedConfirmLink, setCopiedConfirmLink] = useState(false);
+
+  // Offer Letter Generator states
+  const [olExcelFile, setOlExcelFile] = useState<File | null>(null);
+  const [olName, setOlName] = useState("");
+  const [olBranch, setOlBranch] = useState("");
+  const [olEmail, setOlEmail] = useState("");
+  const [olPhone, setOlPhone] = useState("");
+  const [olDepartment, setOlDepartment] = useState("AI Developer Engineer");
+  const [olPosition, setOlPosition] = useState("Intern");
+  const [olLocation, setOlLocation] = useState("Uppal, Hyderabad");
+  const [olReportingTo, setOlReportingTo] = useState("Manager");
+  const [olInternshipType, setOlInternshipType] = useState("Unpaid Internship");
+  const [olMonths, setOlMonths] = useState(3);
+  const [olStartDate, setOlStartDate] = useState("");
+  const [olEndDate, setOlEndDate] = useState("");
+  const [olLetterDate, setOlLetterDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [olGenerating, setOlGenerating] = useState(false);
+  const [olError, setOlError] = useState("");
+  const [olSuccess, setOlSuccess] = useState("");
 
   // Bins & Form Studio states
   const [selectedBin, setSelectedBin] = useState<string>("all");
@@ -1118,6 +1138,7 @@ export default function AdminPage() {
             { id: "export", label: "Export Records" },
             { id: "form_studio", label: "Form & Bins Studio" },
             { id: "confirmations", label: `Offer Confirmations (${confirmations.length})` },
+            { id: "offer_letters", label: "Offer Letter Generator" },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -1132,6 +1153,7 @@ export default function AdminPage() {
                       | "export"
                       | "form_studio"
                       | "confirmations"
+                      | "offer_letters"
                   )
                 }
                 className={`px-4 py-2 rounded-xl text-xs font-medium transition-all ${
@@ -1755,19 +1777,20 @@ export default function AdminPage() {
                       <th className="py-3 px-4">Email</th>
                       <th className="py-3 px-4">Phone</th>
                       <th className="py-3 px-4">Role / App Ref</th>
+                      <th className="py-3 px-4">Accommodation</th>
                       <th className="py-3 px-4">Confirmed At</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E9E7E1]">
                     {confirmationsLoading ? (
                       <tr>
-                        <td colSpan={6} className="py-12 text-center text-xs text-[#737883]">
+                        <td colSpan={7} className="py-12 text-center text-xs text-[#737883]">
                           Loading confirmations...
                         </td>
                       </tr>
                     ) : confirmations.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-12 text-center text-xs text-[#737883]">
+                        <td colSpan={7} className="py-12 text-center text-xs text-[#737883]">
                           No offer confirmations submitted yet. Share <span className="font-mono text-[#0B0C0E]">/career/confirmation</span> with shortlisted candidates.
                         </td>
                       </tr>
@@ -1790,6 +1813,17 @@ export default function AdminPage() {
                               </span>
                             )}
                           </td>
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                c.accommodation_required === "Yes"
+                                  ? "bg-amber-50 text-amber-800 border border-amber-200"
+                                  : "bg-[#F0EFEB] text-[#4A4E57]"
+                              }`}
+                            >
+                              {c.accommodation_required === "Yes" ? "Yes (Needed)" : "No"}
+                            </span>
+                          </td>
                           <td className="py-3.5 px-4 font-mono text-[11px] text-[#737883]">
                             {new Date(c.confirmed_at).toLocaleString()}
                           </td>
@@ -1800,6 +1834,349 @@ export default function AdminPage() {
                 </table>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* =========================================================================
+            TAB 7: OFFER LETTER GENERATOR
+        ========================================================================= */}
+        {activeTab === "offer_letters" && (
+          <div className="space-y-6">
+            <div className="p-6 rounded-3xl border border-[#E9E7E1] bg-white shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-[#0B0C0E]">
+                  Offer Letter Generator
+                </h2>
+                <p className="text-xs text-[#737883] mt-0.5">
+                  Upload an Excel (.xlsx) sheet for bulk PDF generation (downloaded as a ZIP) or enter one candidate below.
+                </p>
+              </div>
+              <a
+                href="/api/ca/admin/offer-letters/template"
+                download
+                className="px-4 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] hover:bg-white text-xs font-semibold text-[#0B0C0E] flex items-center gap-2 transition-colors shrink-0"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                <span>Download Excel Template (.xlsx)</span>
+              </a>
+            </div>
+
+            {olError && (
+              <div className="p-4 rounded-2xl border border-rose-200 bg-rose-50 text-rose-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{olError}</span>
+              </div>
+            )}
+            {olSuccess && (
+              <div className="p-4 rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{olSuccess}</span>
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setOlError("");
+                setOlSuccess("");
+                if (!olStartDate) {
+                  setOlError("Please select a Start Date.");
+                  return;
+                }
+                if (!olExcelFile && !olName.trim()) {
+                  setOlError("Please upload an Excel (.xlsx) file or enter a candidate name.");
+                  return;
+                }
+
+                setOlGenerating(true);
+                try {
+                  const fd = new FormData();
+                  if (olExcelFile) fd.append("excel", olExcelFile);
+                  fd.append("name", olName);
+                  fd.append("branch", olBranch);
+                  fd.append("email", olEmail);
+                  fd.append("phone", olPhone);
+                  fd.append("department", olDepartment);
+                  fd.append("position", olPosition);
+                  fd.append("location", olLocation);
+                  fd.append("reportingTo", olReportingTo);
+                  fd.append("internshipType", olInternshipType);
+                  fd.append("months", String(olMonths));
+                  fd.append("startDate", olStartDate);
+                  if (olEndDate) fd.append("endDate", olEndDate);
+                  if (olLetterDate) fd.append("letterDate", olLetterDate);
+
+                  const res = await fetch("/api/ca/admin/offer-letters/generate", {
+                    method: "POST",
+                    body: fd,
+                  });
+
+                  if (!res.ok) {
+                    const errJson = await res.json().catch(() => ({}));
+                    throw new Error(errJson.error || "Failed to generate offer letters");
+                  }
+
+                  const blob = await res.blob();
+                  const cd = res.headers.get("content-disposition") || "";
+                  const match = cd.match(/filename="([^"]+)"/);
+                  const filename = match?.[1] || "offer_letter.pdf";
+
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = filename;
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  URL.revokeObjectURL(url);
+
+                  setOlSuccess(`Generated and downloaded ${filename}`);
+                } catch (err: unknown) {
+                  setOlError((err as Error).message || "Generation failed.");
+                } finally {
+                  setOlGenerating(false);
+                }
+              }}
+              className="grid grid-cols-1 lg:grid-cols-2 gap-6"
+            >
+              {/* Left: Candidate Source */}
+              <div className="p-6 rounded-3xl border border-[#E9E7E1] bg-white shadow-sm space-y-4">
+                <h3 className="text-sm font-bold text-[#0B0C0E] border-b border-[#E9E7E1] pb-2">
+                  1. Candidate Source (Excel or Single Entry)
+                </h3>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-[#0B0C0E]">
+                    Upload Excel (.xlsx) — columns: Name, Branch, Email, Phone
+                  </label>
+                  <input
+                    type="file"
+                    accept=".xlsx,.xls"
+                    onChange={(e) => setOlExcelFile(e.target.files?.[0] || null)}
+                    className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs text-[#0B0C0E]"
+                  />
+                  {olExcelFile && (
+                    <div className="flex items-center justify-between text-[11px] text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200">
+                      <span>Selected: {olExcelFile.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setOlExcelFile(null)}
+                        className="text-rose-600 font-semibold hover:underline"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="text-[11px] text-[#737883] border-t border-[#E9E7E1] pt-3">
+                  Or fill one candidate manually (used only when no Excel file is uploaded):
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Full Name</label>
+                    <input
+                      type="text"
+                      value={olName}
+                      onChange={(e) => setOlName(e.target.value)}
+                      placeholder="e.g. Aarav Sharma"
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Branch</label>
+                    <input
+                      type="text"
+                      value={olBranch}
+                      onChange={(e) => setOlBranch(e.target.value)}
+                      placeholder="e.g. CSE"
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Email</label>
+                    <input
+                      type="email"
+                      value={olEmail}
+                      onChange={(e) => setOlEmail(e.target.value)}
+                      placeholder="candidate@example.com"
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Phone</label>
+                    <input
+                      type="text"
+                      value={olPhone}
+                      onChange={(e) => setOlPhone(e.target.value)}
+                      placeholder="+91 9876543210"
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Batch Internship Details */}
+              <div className="p-6 rounded-3xl border border-[#E9E7E1] bg-white shadow-sm space-y-4">
+                <h3 className="text-sm font-bold text-[#0B0C0E] border-b border-[#E9E7E1] pb-2">
+                  2. Internship Details (Applied to Batch)
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Department</label>
+                    <input
+                      type="text"
+                      list="ol-departments-list"
+                      value={olDepartment}
+                      onChange={(e) => setOlDepartment(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                    <datalist id="ol-departments-list">
+                      <option value="AI Developer Engineer" />
+                      <option value="Web Development" />
+                      <option value="Embedded Hardware" />
+                      <option value="IoT" />
+                      <option value="Digital Marketing" />
+                      <option value="Sales" />
+                      <option value="Saadhyam Development" />
+                      <option value="Saadhyam Sales" />
+                      <option value="GAHANA Hardware" />
+                      <option value="GAHANA IoT Software" />
+                    </datalist>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Position</label>
+                    <input
+                      type="text"
+                      value={olPosition}
+                      onChange={(e) => setOlPosition(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Work Location</label>
+                    <input
+                      type="text"
+                      value={olLocation}
+                      onChange={(e) => setOlLocation(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Reporting To</label>
+                    <input
+                      type="text"
+                      value={olReportingTo}
+                      onChange={(e) => setOlReportingTo(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Duration</label>
+                    <select
+                      value={olMonths}
+                      onChange={(e) => {
+                        const m = Number(e.target.value);
+                        setOlMonths(m);
+                        if (olStartDate) {
+                          const d = new Date(`${olStartDate}T00:00:00`);
+                          const day = d.getDate();
+                          d.setDate(1);
+                          d.setMonth(d.getMonth() + m);
+                          const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+                          d.setDate(Math.min(day, last));
+                          setOlEndDate(
+                            `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+                          );
+                        }
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    >
+                      {[1, 2, 3, 4, 5, 6].map((m) => (
+                        <option key={m} value={m}>
+                          {m} Month{m > 1 ? "s" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Internship Type</label>
+                    <input
+                      type="text"
+                      value={olInternshipType}
+                      onChange={(e) => setOlInternshipType(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Start Date *</label>
+                    <input
+                      type="date"
+                      required
+                      value={olStartDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setOlStartDate(val);
+                        if (val) {
+                          const d = new Date(`${val}T00:00:00`);
+                          const day = d.getDate();
+                          d.setDate(1);
+                          d.setMonth(d.getMonth() + olMonths);
+                          const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+                          d.setDate(Math.min(day, last));
+                          setOlEndDate(
+                            `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+                          );
+                        }
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
+                      End Date (auto-calculated, editable)
+                    </label>
+                    <input
+                      type="date"
+                      value={olEndDate}
+                      onChange={(e) => setOlEndDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Letter Date</label>
+                    <input
+                      type="date"
+                      value={olLetterDate}
+                      onChange={(e) => setOlLetterDate(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={olGenerating}
+                    className="w-full py-3.5 rounded-xl bg-[#2F5BFF] hover:bg-[#2563EB] text-white text-xs font-semibold transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50"
+                  >
+                    {olGenerating ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        <span>Generating PDF(s)...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4" />
+                        <span>Generate Offer Letter PDF(s)</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         )}
 

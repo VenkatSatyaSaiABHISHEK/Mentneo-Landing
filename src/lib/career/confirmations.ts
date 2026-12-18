@@ -10,6 +10,7 @@ export interface OfferConfirmationRecord {
   email: string;
   phone: string;
   role_title: string | null;
+  accommodation_required: "Yes" | "No";
   accepted: boolean;
   confirmed_at: string;
 }
@@ -101,6 +102,7 @@ export async function getAllOfferConfirmations(): Promise<OfferConfirmationRecor
       email: string;
       phone: string;
       role_title: string | null;
+      accommodation_required?: string | null;
       accepted: number;
       confirmed_at: string;
     }>("SELECT * FROM offer_confirmations ORDER BY id DESC");
@@ -108,6 +110,7 @@ export async function getAllOfferConfirmations(): Promise<OfferConfirmationRecor
       if (!map.has(r.confirmation_reference)) {
         map.set(r.confirmation_reference, {
           ...r,
+          accommodation_required: r.accommodation_required === "Yes" ? "Yes" : "No",
           accepted: Boolean(r.accepted),
         });
       }
@@ -126,8 +129,8 @@ export async function saveOfferConfirmation(
   try {
     await dbExecute(
       `INSERT INTO offer_confirmations (
-        confirmation_reference, application_reference, full_name, email, phone, role_title, accepted, confirmed_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        confirmation_reference, application_reference, full_name, email, phone, role_title, accommodation_required, accepted, confirmed_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         record.confirmation_reference,
         record.application_reference,
@@ -135,6 +138,7 @@ export async function saveOfferConfirmation(
         record.email,
         record.phone,
         record.role_title,
+        record.accommodation_required || "No",
         record.accepted ? 1 : 0,
         record.confirmed_at,
       ]
@@ -201,6 +205,7 @@ export async function saveOfferConfirmation(
         email: record.email,
         phone: record.phone,
         role_title: record.role_title,
+        accommodation_required: record.accommodation_required || "No",
         accepted: record.accepted,
         confirmed_at: record.confirmed_at,
       },

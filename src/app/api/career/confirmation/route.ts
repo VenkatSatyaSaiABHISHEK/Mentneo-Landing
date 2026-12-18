@@ -16,6 +16,8 @@ export async function POST(req: NextRequest) {
     const phone = (body.phone as string)?.trim() || "";
     const applicationReference = (body.applicationReference as string)?.trim() || null;
     const roleTitle = (body.roleTitle as string)?.trim() || null;
+    const accommodationRequired: "Yes" | "No" =
+      body.accommodationRequired === "Yes" ? "Yes" : "No";
     const accepted = Boolean(body.accepted);
 
     if (!fullName || !email || !phone) {
@@ -74,6 +76,7 @@ export async function POST(req: NextRequest) {
       email,
       phone,
       role_title: roleTitle,
+      accommodation_required: accommodationRequired,
       accepted: true,
       confirmed_at: now,
     };
