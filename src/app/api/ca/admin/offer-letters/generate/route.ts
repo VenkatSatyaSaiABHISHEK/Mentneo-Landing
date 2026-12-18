@@ -29,6 +29,10 @@ export async function POST(req: NextRequest) {
       reportingTo: (formData.get("reportingTo") as string)?.trim() || OFFER_DEFAULTS.reportingTo,
       internshipType:
         (formData.get("internshipType") as string)?.trim() || OFFER_DEFAULTS.internshipType,
+      supportType:
+        ((formData.get("supportType") as string)?.trim() as "accommodation" | "stipend" | "none") ||
+        "none",
+      stipendAmount: (formData.get("stipendAmount") as string)?.trim() || undefined,
       months: Number(formData.get("months") || 3),
       startDate: (formData.get("startDate") as string)?.trim() || "",
       endDate: (formData.get("endDate") as string)?.trim() || undefined,

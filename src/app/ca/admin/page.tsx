@@ -116,6 +116,8 @@ export default function AdminPage() {
   const [olLocation, setOlLocation] = useState("Uppal, Hyderabad");
   const [olReportingTo, setOlReportingTo] = useState("Manager");
   const [olInternshipType, setOlInternshipType] = useState("Unpaid Internship");
+  const [olSupportType, setOlSupportType] = useState<"accommodation" | "stipend" | "none">("accommodation");
+  const [olStipendAmount, setOlStipendAmount] = useState("");
   const [olMonths, setOlMonths] = useState(3);
   const [olStartDate, setOlStartDate] = useState("");
   const [olEndDate, setOlEndDate] = useState("");
@@ -1777,20 +1779,19 @@ export default function AdminPage() {
                       <th className="py-3 px-4">Email</th>
                       <th className="py-3 px-4">Phone</th>
                       <th className="py-3 px-4">Role / App Ref</th>
-                      <th className="py-3 px-4">Accommodation</th>
                       <th className="py-3 px-4">Confirmed At</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E9E7E1]">
                     {confirmationsLoading ? (
                       <tr>
-                        <td colSpan={7} className="py-12 text-center text-xs text-[#737883]">
+                        <td colSpan={6} className="py-12 text-center text-xs text-[#737883]">
                           Loading confirmations...
                         </td>
                       </tr>
                     ) : confirmations.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-12 text-center text-xs text-[#737883]">
+                        <td colSpan={6} className="py-12 text-center text-xs text-[#737883]">
                           No offer confirmations submitted yet. Share <span className="font-mono text-[#0B0C0E]">/career/confirmation</span> with shortlisted candidates.
                         </td>
                       </tr>
@@ -1812,17 +1813,6 @@ export default function AdminPage() {
                                 {c.application_reference}
                               </span>
                             )}
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                                c.accommodation_required === "Yes"
-                                  ? "bg-amber-50 text-amber-800 border border-amber-200"
-                                  : "bg-[#F0EFEB] text-[#4A4E57]"
-                              }`}
-                            >
-                              {c.accommodation_required === "Yes" ? "Yes (Needed)" : "No"}
-                            </span>
                           </td>
                           <td className="py-3.5 px-4 font-mono text-[11px] text-[#737883]">
                             {new Date(c.confirmed_at).toLocaleString()}
@@ -1901,6 +1891,8 @@ export default function AdminPage() {
                   fd.append("location", olLocation);
                   fd.append("reportingTo", olReportingTo);
                   fd.append("internshipType", olInternshipType);
+                  fd.append("supportType", olSupportType);
+                  if (olStipendAmount.trim()) fd.append("stipendAmount", olStipendAmount.trim());
                   fd.append("months", String(olMonths));
                   fd.append("startDate", olStartDate);
                   if (olEndDate) fd.append("endDate", olEndDate);
@@ -2110,6 +2102,36 @@ export default function AdminPage() {
                       className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
                     />
                   </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
+                      Stipend / Accommodation
+                    </label>
+                    <select
+                      value={olSupportType}
+                      onChange={(e) =>
+                        setOlSupportType(e.target.value as "accommodation" | "stipend" | "none")
+                      }
+                      className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                    >
+                      <option value="accommodation">Accommodation Provided (No Stipend)</option>
+                      <option value="stipend">Stipend Provided (No Accommodation)</option>
+                      <option value="none">Unpaid / Neither</option>
+                    </select>
+                  </div>
+                  {olSupportType === "stipend" && (
+                    <div>
+                      <label className="block text-xs font-medium text-[#0B0C0E] mb-1">
+                        Stipend Amount (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={olStipendAmount}
+                        onChange={(e) => setOlStipendAmount(e.target.value)}
+                        placeholder="e.g. Rs. 10,000 / month"
+                        className="w-full px-3 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] text-xs"
+                      />
+                    </div>
+                  )}
                   <div>
                     <label className="block text-xs font-medium text-[#0B0C0E] mb-1">Start Date *</label>
                     <input

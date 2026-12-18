@@ -46,6 +46,8 @@ const WORDS: Record<number, string> = {
   12: "twelve",
 };
 
+export type OfferSupportType = "accommodation" | "stipend" | "none";
+
 export interface OfferCandidateInput {
   name: string;
   branch?: string;
@@ -56,6 +58,8 @@ export interface OfferCandidateInput {
   location?: string;
   reportingTo?: string;
   internshipType?: string;
+  supportType?: OfferSupportType;
+  stipendAmount?: string;
   months?: number;
   startDate?: string;
   endDate?: string;
@@ -68,6 +72,8 @@ export interface OfferCommonInput {
   location: string;
   reportingTo: string;
   internshipType: string;
+  supportType?: OfferSupportType;
+  stipendAmount?: string;
   months: number;
   startDate: string;
   endDate?: string;
@@ -137,6 +143,8 @@ const ALIASES: Record<string, string[]> = {
   location: ["location", "work location"],
   reportingTo: ["reporting to", "reporting"],
   position: ["position", "role"],
+  support: ["support", "benefit", "stipend or accommodation", "stipend/accommodation", "accommodation/stipend"],
+  stipend: ["stipend", "stipend amount"],
 };
 
 export function parseCandidatesFromExcel(buffer: Buffer): OfferCandidateInput[] {
@@ -174,6 +182,17 @@ export function parseCandidatesFromExcel(buffer: Buffer): OfferCandidateInput[] 
     const startParsed = colIndex.startDate !== undefined ? parseDateValue(row[colIndex.startDate]) : null;
     const endParsed = colIndex.endDate !== undefined ? parseDateValue(row[colIndex.endDate]) : null;
 
+    const rawSupport = pick("support").toLowerCase();
+    const rawStipend = pick("stipend");
+    let supportType: OfferSupportType | undefined;
+    if (rawSupport.includes("accom")) {
+      supportType = "accommodation";
+    } else if (rawSupport.includes("stipend") || rawStipend) {
+      supportType = "stipend";
+    } else if (rawSupport.includes("none") || rawSupport.includes("unpaid")) {
+      supportType = "none";
+    }
+
     people.push({
       name: rawName,
       branch: pick("branch"),
@@ -183,6 +202,8 @@ export function parseCandidatesFromExcel(buffer: Buffer): OfferCandidateInput[] 
       position: pick("position"),
       location: pick("location"),
       reportingTo: pick("reportingTo"),
+      supportType,
+      stipendAmount: rawStipend || undefined,
       months: !isNaN(rawMonths) && rawMonths > 0 ? Math.round(rawMonths) : undefined,
       startDate: startParsed ? startParsed.toISOString().slice(0, 10) : undefined,
       endDate: endParsed ? endParsed.toISOString().slice(0, 10) : undefined,
@@ -194,9 +215,9 @@ export function parseCandidatesFromExcel(buffer: Buffer): OfferCandidateInput[] 
 
 export function buildTemplateWorkbookBuffer(): Buffer {
   const rows = [
-    ["Name", "Branch", "Email", "Phone", "Department", "Duration", "Start Date"],
-    ["Aarav Sharma", "CSE", "aarav.sharma@example.com", "+91 9876543210", "AI Developer Engineer", 3, "2026-12-23"],
-    ["Priya Reddy", "ECE", "priya.reddy@example.com", "+91 9123456789", "Embedded Hardware", 3, "2026-12-23"],
+    ["Name", "Branch", "Email", "Phone", "Department", "Duration", "Start Date", "Support", "Stipend"],
+    ["Aarav Sharma", "CSE", "aarav.sharma@example.com", "+91 9876543210", "AI Developer Engineer", 3, "2026-12-23", "Accommodation", ""],
+    ["Priya Reddy", "ECE", "priya.reddy@example.com", "+91 9123456789", "Embedded Hardware", 3, "2026-12-23", "Stipend", "Rs. 10,000 / month"],
   ];
   const ws = XLSX.utils.aoa_to_sheet(rows);
   ws["!cols"] = [
@@ -207,6 +228,8 @@ export function buildTemplateWorkbookBuffer(): Buffer {
     { wch: 24 },
     { wch: 10 },
     { wch: 14 },
+    { wch: 16 },
+    { wch: 20 },
   ];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Employees");
@@ -265,6 +288,26 @@ export async function generateOfferLetterPdf(
   const location = (person.location || common.location || OFFER_DEFAULTS.location).trim();
   const reportingTo = (person.reportingTo || common.reportingTo || OFFER_DEFAULTS.reportingTo).trim();
   const internshipType = (common.internshipType || OFFER_DEFAULTS.internshipType).trim();
+  const supportType: OfferSupportType = person.supportType || common.supportType || "none";
+  const stipendAmount = (person.stipendAmount || common.stipendAmount || "").trim();
+
+  const supportDetailText =
+    supportType === "accommodation"
+      ? "Accommodation Provided (No Stipend)"
+      : supportType === "stipend"
+      ? stipendAmount
+        ? `Stipend: ${stipendAmount} (No Accommodation)`
+        : "Stipend Provided (No Accommodation)"
+      : "Unpaid / No Accommodation or Stipend";
+
+  const supportNoteLine =
+    supportType === "accommodation"
+      ? "Accommodation will be provided by the company during this internship; no monthly stipend is applicable."
+      : supportType === "stipend"
+      ? stipendAmount
+        ? `A stipend of ${stipendAmount} will be provided during this internship; company accommodation is not provided.`
+        : "A stipend will be provided during this internship; company accommodation is not provided."
+      : "Practical training and work guidance will be provided during the internship.";
 
   const doc = await PDFDocument.create();
   doc.setTitle(`Internship Offer Letter - ${name}`);
@@ -448,6 +491,7 @@ export async function generateOfferLetterPdf(
     ["Position", position],
     ["Department", department],
     ["Internship Type", internshipType],
+    ["Stipend / Accomm.", supportDetailText],
     ["Duration", durText],
     ["Work Location", location],
     ["Reporting To", reportingTo],
@@ -535,7 +579,7 @@ export async function generateOfferLetterPdf(
     ) + 8;
 
   notice("PLEASE NOTE", [
-    `This is a ${durWord}-month internship. Practical training and work guidance will be provided during the internship.`,
+    `This is a ${durWord}-month internship. ${supportNoteLine}`,
   ]);
 
   yTop += 10;
