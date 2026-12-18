@@ -139,6 +139,18 @@ CREATE TABLE IF NOT EXISTS application_notes (
   FOREIGN KEY (application_id) REFERENCES applications(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS offer_confirmations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  confirmation_reference TEXT UNIQUE NOT NULL,
+  application_reference TEXT,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  role_title TEXT,
+  accepted INTEGER NOT NULL DEFAULT 1,
+  confirmed_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE INDEX IF NOT EXISTS idx_applications_ref ON applications(application_reference);
 CREATE INDEX IF NOT EXISTS idx_applications_type ON applications(applicant_type);
 CREATE INDEX IF NOT EXISTS idx_applications_status ON applications(application_status);

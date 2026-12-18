@@ -85,7 +85,24 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState("");
 
   // Dashboard states
-  const [activeTab, setActiveTab] = useState<"overview" | "applicants" | "analytics" | "export" | "form_studio">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "applicants" | "analytics" | "export" | "form_studio" | "confirmations">("overview");
+
+  // Offer Confirmations states
+  const [confirmations, setConfirmations] = useState<
+    Array<{
+      id: number;
+      confirmation_reference: string;
+      application_reference: string | null;
+      full_name: string;
+      email: string;
+      phone: string;
+      role_title: string | null;
+      accepted: boolean;
+      confirmed_at: string;
+    }>
+  >([]);
+  const [confirmationsLoading, setConfirmationsLoading] = useState(false);
+  const [copiedConfirmLink, setCopiedConfirmLink] = useState(false);
 
   // Bins & Form Studio states
   const [selectedBin, setSelectedBin] = useState<string>("all");
@@ -207,6 +224,25 @@ export default function AdminPage() {
       }
     } catch (err) {
       console.warn("Failed to load form config:", err);
+    }
+  }, []);
+
+  const loadConfirmations = useCallback(async () => {
+    setConfirmationsLoading(true);
+    try {
+      const res = await fetch(`/api/ca/admin/confirmations?t=${Date.now()}`, {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data?.confirmations)) {
+          setConfirmations(json.data.confirmations);
+        }
+      }
+    } catch (err) {
+      console.warn("Failed to load confirmations:", err);
+    } finally {
+      setConfirmationsLoading(false);
     }
   }, []);
 
@@ -682,8 +718,9 @@ export default function AdminPage() {
   useEffect(() => {
     if (isAuthenticated) {
       loadFormConfig();
+      loadConfirmations();
     }
-  }, [isAuthenticated, loadFormConfig]);
+  }, [isAuthenticated, loadFormConfig, loadConfirmations]);
 
   const handleManualRefresh = async () => {
     setIsRefreshing(true);
@@ -1080,12 +1117,23 @@ export default function AdminPage() {
             { id: "analytics", label: "Analytics & Trends" },
             { id: "export", label: "Export Records" },
             { id: "form_studio", label: "Form & Bins Studio" },
+            { id: "confirmations", label: `Offer Confirmations (${confirmations.length})` },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as "overview" | "applicants" | "analytics" | "export")}
+                onClick={() =>
+                  setActiveTab(
+                    tab.id as
+                      | "overview"
+                      | "applicants"
+                      | "analytics"
+                      | "export"
+                      | "form_studio"
+                      | "confirmations"
+                  )
+                }
                 className={`px-4 py-2 rounded-xl text-xs font-medium transition-all ${
                   isActive
                     ? "bg-[#0B0C0E] text-white shadow-sm"
@@ -1644,6 +1692,112 @@ export default function AdminPage() {
                   <Download className="w-4 h-4" />
                   <span>Generate &amp; Download {exportFormat.toUpperCase()} Export</span>
                 </a>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =========================================================================
+            TAB 6: OFFER & JOINING CONFIRMATIONS
+        ========================================================================= */}
+        {activeTab === "confirmations" && (
+          <div className="space-y-6">
+            <div className="p-6 rounded-3xl border border-[#E9E7E1] bg-white shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-[#0B0C0E]">
+                  Offer &amp; Joining Confirmations
+                </h2>
+                <p className="text-xs text-[#737883] mt-0.5">
+                  Share the confirmation link in your offer emails. Candidates who accept and submit appear here.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${window.location.origin}/career/confirmation`;
+                    navigator.clipboard?.writeText(url);
+                    setCopiedConfirmLink(true);
+                    setTimeout(() => setCopiedConfirmLink(false), 2500);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#2F5BFF] hover:bg-[#2563EB] text-white text-xs font-semibold transition-colors"
+                >
+                  {copiedConfirmLink ? "Copied /career/confirmation Link!" : "Copy Confirmation Page Link"}
+                </button>
+                <a
+                  href="/career/confirmation"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-4 py-2 rounded-xl border border-[#E9E7E1] bg-[#FAFAFA] hover:bg-white text-xs font-medium text-[#0B0C0E] flex items-center gap-1.5"
+                >
+                  <span>Preview Page</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={loadConfirmations}
+                  className="p-2 rounded-xl border border-[#E9E7E1] text-[#737883] hover:text-[#0B0C0E]"
+                  title="Refresh Confirmations"
+                >
+                  <RefreshCw className={`w-4 h-4 ${confirmationsLoading ? "animate-spin" : ""}`} />
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[#E9E7E1] bg-white shadow-sm overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#FAFAFA] border-b border-[#E9E7E1] text-[#737883] font-mono text-[10px] uppercase tracking-wider">
+                    <tr>
+                      <th className="py-3 px-4">Confirmation Code</th>
+                      <th className="py-3 px-4">Candidate Name</th>
+                      <th className="py-3 px-4">Email</th>
+                      <th className="py-3 px-4">Phone</th>
+                      <th className="py-3 px-4">Role / App Ref</th>
+                      <th className="py-3 px-4">Confirmed At</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E9E7E1]">
+                    {confirmationsLoading ? (
+                      <tr>
+                        <td colSpan={6} className="py-12 text-center text-xs text-[#737883]">
+                          Loading confirmations...
+                        </td>
+                      </tr>
+                    ) : confirmations.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="py-12 text-center text-xs text-[#737883]">
+                          No offer confirmations submitted yet. Share <span className="font-mono text-[#0B0C0E]">/career/confirmation</span> with shortlisted candidates.
+                        </td>
+                      </tr>
+                    ) : (
+                      confirmations.map((c) => (
+                        <tr key={c.confirmation_reference} className="hover:bg-[#FAFAFA]/70">
+                          <td className="py-3.5 px-4 font-mono font-semibold text-[#2F5BFF]">
+                            {c.confirmation_reference}
+                          </td>
+                          <td className="py-3.5 px-4 font-semibold text-[#0B0C0E]">
+                            {c.full_name}
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-[#4A4E57]">{c.email}</td>
+                          <td className="py-3.5 px-4 font-mono text-[#4A4E57]">{c.phone}</td>
+                          <td className="py-3.5 px-4 text-[#4A4E57]">
+                            <div>{c.role_title || "—"}</div>
+                            {c.application_reference && (
+                              <span className="font-mono text-[10px] text-[#737883]">
+                                {c.application_reference}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-[11px] text-[#737883]">
+                            {new Date(c.confirmed_at).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>

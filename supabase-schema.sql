@@ -85,3 +85,20 @@ CREATE POLICY "Allow anon all application_events" ON public.application_events F
 ALTER TABLE public.application_notes ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow anon all application_notes" ON public.application_notes;
 CREATE POLICY "Allow anon all application_notes" ON public.application_notes FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
+
+-- 5. Offer / Joining Confirmations Table
+CREATE TABLE IF NOT EXISTS public.offer_confirmations (
+  id BIGSERIAL PRIMARY KEY,
+  confirmation_reference TEXT UNIQUE NOT NULL,
+  application_reference TEXT,
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  role_title TEXT,
+  accepted BOOLEAN NOT NULL DEFAULT true,
+  confirmed_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.offer_confirmations ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow anon all offer_confirmations" ON public.offer_confirmations;
+CREATE POLICY "Allow anon all offer_confirmations" ON public.offer_confirmations FOR ALL TO anon, authenticated USING (true) WITH CHECK (true);
